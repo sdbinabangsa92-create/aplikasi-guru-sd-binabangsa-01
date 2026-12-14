@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Aplikasi Guru SD Bina Bangsa 01</title>
+<meta name="theme-color" content="#0b5d3b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" href="assets/icon-192.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:#eef4ef;color:#17301f;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit}button{cursor:pointer;min-height:40px}
+:root{--green:#0b5d3b;--green2:#0e7a4c;--dark:#073d27;--gold:#f2b705;--mint:#dff0e2;--card:#fff;--mut:#5c7263;--line:#d8e6da;--red:#c0392b;--amber:#b7791f}
+a{color:var(--green2)}
+/* LOGIN */
+#login{min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(900px 500px at 15% 0%,#cfe8d2,transparent),radial-gradient(800px 500px at 100% 100%,#f7e7ae,transparent),#eef4ef}
+.login-card{width:min(560px,100%);background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:0 24px 60px rgba(7,61,39,.16)}
+.login-card img.logo{display:block;width:min(300px,80%);margin:0 auto 6px;border-radius:16px}
+.login-card h1{text-align:center;font-size:1.45rem;margin:8px 0 2px;color:var(--dark)}
+.login-card .sub{text-align:center;color:var(--mut);margin:0 0 18px;font-size:.92rem}
+.badge{display:inline-block;background:#fff3cd;color:#7a5b00;border:1px solid #f0d98c;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700}
+.center{text-align:center}
+label.f{display:block;font-weight:700;font-size:.85rem;margin:14px 0 6px}
+input[type=email],input[type=text],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fbfdfb;min-height:44px}
+textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--green2);border-color:transparent}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.role{border:2px solid var(--line);background:#fff;border-radius:16px;padding:14px 10px;text-align:left;display:flex;gap:10px;align-items:flex-start;min-height:64px}
+.role .ic{font-size:1.35rem;line-height:1}
+.role b{display:block;font-size:.92rem}.role span{font-size:.76rem;color:var(--mut)}
+.role.sel{border-color:var(--green2);background:var(--mint)}
+.btn{background:var(--green);color:#fff;border:0;border-radius:14px;padding:13px 18px;font-weight:800;width:100%;margin-top:18px;font-size:1rem}
+.btn:hover{background:var(--green2)}
+.btn.ghost{background:#fff;color:var(--green);border:1.5px solid var(--green2);width:auto;margin-top:0;padding:9px 14px}
+.btn.small{width:auto;margin-top:0;padding:8px 14px;font-size:.88rem;border-radius:11px}
+.note{background:#f4f9f4;border:1px dashed #b9d4be;border-radius:12px;padding:11px 13px;font-size:.82rem;color:#3d5a46;margin-top:16px;line-height:1.5}
+/* APP */
+#app{display:none}
+.topbar{position:sticky;top:0;z-index:30;background:var(--dark);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.topbar img{width:42px;height:42px;object-fit:cover;border-radius:10px;background:#cfe8d2}
+.topbar .t{flex:1;min-width:0}.topbar .t b{display:block;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .t span{font-size:.78rem;opacity:.85}
+.iconbtn{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:11px;width:42px;height:42px;font-size:1.15rem;flex:none}
+.layout{display:grid;grid-template-columns:248px 1fr;max-width:1280px;margin:0 auto}
+nav.side{padding:18px 12px;position:sticky;top:62px;height:calc(100dvh - 62px);overflow:auto}
+nav.side h4{margin:16px 10px 6px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+nav.side button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:10px;border-radius:11px;font-weight:600;color:#24402e;font-size:.92rem}
+nav.side button:hover{background:var(--mint)}
+nav.side button.on{background:var(--green);color:#fff}
+main{padding:22px 20px 60px;min-width:0}
+h2.page{margin:0 0 4px;font-size:1.5rem;color:var(--dark)}
+p.lead{margin:0 0 18px;color:var(--mut)}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.stat .n{font-size:1.9rem;font-weight:800;color:var(--green)}.stat .l{color:var(--mut);font-size:.85rem;font-weight:600}
+.card h3{margin:0 0 12px;font-size:1rem;color:var(--dark)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:700;background:var(--mint);color:var(--dark)}
+.pill.warn{background:#fdeec9;color:#7a5b00}.pill.bad{background:#fbe3e0;color:var(--red)}.pill.blue{background:#e0ecfb;color:#1d4e89}
+.bar-row{display:grid;grid-template-columns:110px 1fr 44px;gap:10px;align-items:center;margin:8px 0;font-size:.86rem}
+.bar{height:12px;background:#e6efe7;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green2),#35a86b);border-radius:99px}
+.bar i.low{background:linear-gradient(90deg,#e0a100,var(--gold))}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar>*{flex:1;min-width:160px}.toolbar .btn{flex:none}
+.absen-btns{display:flex;gap:6px;flex-wrap:wrap}
+.absen-btns button{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:800}
+.absen-btns button.on[data-v=H]{background:var(--green);color:#fff;border-color:var(--green)}
+.absen-btns button.on[data-v=S]{background:#e0a100;color:#fff;border-color:#e0a100}
+.absen-btns button.on[data-v=I]{background:#2f6fb2;color:#fff;border-color:#2f6fb2}
+.absen-btns button.on[data-v=A]{background:var(--red);color:#fff;border-color:var(--red)}
+ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bottom:1px solid var(--line)}ul.clean li:last-child{border:0}
+.mut{color:var(--mut);font-size:.85rem}
+.dlbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.dlbar .mut{flex:1;min-width:180px}
+.btn.excel{background:#137547}.btn.word{background:#2456a6}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.step{background:#f4f9f4;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:.86rem}
+.step b{display:block;color:var(--dark);margin-bottom:3px}
+.result{margin-top:12px;border-radius:12px;padding:11px 13px;font-size:.88rem;line-height:1.55;display:none}
+.result.ok{display:block;background:#e7f4ea;border:1px solid #a9d3b4;color:#14532d}
+.result.err{display:block;background:#fbe3e0;border:1px solid #eda9a0;color:#7c241a}
+@media(max-width:860px){.steps{grid-template-columns:1fr 1fr}}
+.toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%) translateY(80px);background:var(--dark);color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;transition:.3s;z-index:60;max-width:92vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.toast.show{transform:translateX(-50%)}
+.scrim{display:none}
+@media(max-width:860px){
+ .layout{grid-template-columns:1fr}
+ nav.side{position:fixed;inset:0 auto 0 0;width:272px;background:#fff;z-index:50;top:0;height:100dvh;transform:translateX(-105%);transition:.28s;box-shadow:0 0 50px rgba(0,0,0,.25);padding-top:16px}
+ nav.side.open{transform:none}
+ .scrim{display:block;position:fixed;inset:0;background:rgba(7,61,39,.45);z-index:40;opacity:0;pointer-events:none;transition:.25s}
+ .scrim.open{opacity:1;pointer-events:auto}
+ .g4{grid-template-columns:1fr 1fr}.g3,.g2{grid-template-columns:1fr}
+ main{padding:18px 14px 60px}
+ .tblwrap{overflow-x:auto}
+}
+@media(min-width:861px){#menuBtn{display:none}}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<section id="login">
+ <div class="login-card">
+  <img class="logo" src="assets/logo-sekolah.jpg" alt="Logo SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa">
+  <h1>Aplikasi Guru SD Bina Bangsa 01</h1>
+  <p class="sub">Untuk Guru Kelas, Guru Mapel, TU, dan Kepala Sekolah</p>
+  <p class="center"><span class="badge">Versi GitHub Pages — login Google &amp; data di Google Drive</span></p>
+
+  <div id="googleBox">
+   <p class="mut center">Masuk hanya dengan <b>email Google pribadi</b> Anda. Data sekolah tersimpan sebagai file bersama di Google Drive.</p>
+   <button class="btn" id="googleBtn" type="button">Masuk dengan Google</button>
+   <div class="note" id="configWarn" style="display:none"><b>Pengaturan belum selesai:</b> <code>GOOGLE_CLIENT_ID</code> di berkas <code>config.js</code> belum diisi, jadi login Google belum bisa dipakai. Ikuti <b>PANDUAN_GITHUB.md</b> untuk membuat Client ID lalu isi config.js. Sambil menunggu, Anda bisa mencoba <b>mode lokal</b> di bawah.</div>
+   <label class="f" for="email">Atau coba mode lokal (email pribadi, data hanya di perangkat ini)</label>
+   <input type="email" id="email" placeholder="namaanda@gmail.com" autocomplete="email">
+   <button class="btn ghost" id="localBtn" type="button" style="width:100%;margin-top:10px">Coba Mode Lokal</button>
+   <button class="btn ghost" id="installBtn" type="button" style="width:100%;margin-top:10px;display:none">📲 Instal Aplikasi di HP</button>
+  </div>
+  <div id="noFileBox" style="display:none">
+   <p>Anda masuk sebagai <b id="noFileEmail"></b>, tetapi file data bersama sekolah belum terlihat di Drive Anda.</p>
+   <div class="note">Jika Anda <b>Kepala Sekolah pertama</b>, buat file data bersama sekarang. Jika Anda guru/TU, minta Kepala Sekolah membagikan file <b>data-sekolah.json</b> ke email Anda, lalu masuk lagi — atau pilih file yang sudah dibagikan.</div>
+   <button class="btn" type="button" onclick="createSharedFile()">Saya Kepala Sekolah Pertama — Buat File Data Bersama</button>
+   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="pickSharedFile()">Pilih File Data yang Dibagikan</button>
+  </div>
+  <div id="waitingBox" style="display:none">
+   <p id="waitingText"></p>
+   <button class="btn ghost" type="button" style="width:100%" onclick="logoutApp()">Keluar</button>
+  </div>
+  <div id="roleBox" style="display:none">
+   <p>Anda masuk sebagai <b id="roleEmail"></b>. Pilih jenis data Anda:</p>
+   <div class="note" id="firstNote" style="display:none">Belum ada Kepala Sekolah aktif. <b>Kepala Sekolah pertama</b> sebaiknya masuk lebih dulu agar bisa menyetujui TU/Kepala Sekolah berikutnya dan membagikan file data ke guru.</div>
+  <label class="f">Saya masuk sebagai</label>
+  <div class="roles" id="roles">
+   <button type="button" class="role sel" data-role="Guru Kelas"><span class="ic">🧑‍🏫</span><span><b>Guru Kelas</b><span>Mengakses kelas yang diampu</span></span></button>
+   <button type="button" class="role" data-role="Guru Mapel"><span class="ic">📚</span><span><b>Guru Mapel</b><span>Mengakses mata pelajarannya</span></span></button>
+   <button type="button" class="role" data-role="TU"><span class="ic">🗂️</span><span><b>TU</b><span>Akses ke semua aplikasi</span></span></button>
+   <button type="button" class="role" data-role="Kepala Sekolah"><span class="ic">🏫</span><span><b>Kepala Sekolah</b><span>Akses ke semua aplikasi</span></span></button>
+  </div>
+
+  <div id="rombelWrap">
+   <label class="f" for="rombel">Rombel yang diampu</label>
+   <select id="rombel"></select>
+   <p class="mut" style="margin:6px 2px 0">Rombel tersedia dari kelas 1 sampai kelas 6, masing-masing A, B, C, dan D (24 rombel).</p>
+  </div>
+  <div id="mapelWrap" style="display:none">
+   <label class="f" for="mapel">Mata pelajaran</label>
+   <select id="mapel"><option>Matematika</option><option>Bahasa Indonesia</option><option>IPAS</option><option>Pendidikan Pancasila</option><option>Pendidikan Agama dan Budi Pekerti</option><option>Bahasa Inggris</option><option>PJOK</option><option>Seni Budaya</option><option>Koding dan Kecerdasan Artifisial</option></select>
+  </div>
+
+   <div id="rombelChecksWrap" style="display:none">
+    <label class="f">Rombel yang diajar (centang semua)</label>
+    <div id="rombelChecks"></div>
+   </div>
+   <button class="btn" id="submitRoleBtn" type="button">Simpan &amp; Masuk Aplikasi</button>
+   <div class="note">Hanya <b>Kepala Sekolah dan TU</b> yang mengakses semua aplikasi; guru hanya kelas atau mata pelajarannya. Guru langsung aktif; TU/Kepala Sekolah berikutnya menunggu persetujuan Kepala Sekolah.</div>
+  </div>
+ </div>
+</section>
+
+<!-- ===== APP ===== -->
+<div id="app">
+ <header class="topbar">
+  <button class="iconbtn" id="menuBtn" aria-label="Buka menu">☰</button>
+  <img src="assets/logo-sekolah.jpg" alt="">
+  <div class="t"><b>Aplikasi Guru SD Bina Bangsa 01</b><span id="userLine">—</span></div>
+  <span id="syncStatus" class="mut" style="font-size:.78rem;max-width:38vw;text-align:right"></span>
+  <button class="iconbtn" id="logoutBtn" aria-label="Keluar" title="Keluar">⏻</button>
+ </header>
+ <div class="scrim" id="scrim"></div>
+ <div class="layout">
+  <nav class="side" id="side"></nav>
+  <main id="main"></main>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var state={role:"Guru Kelas",rombel:"4A",mapel:"Matematika",email:"",kkm:75,view:"dashboard",importMsg:"",importErr:false,nilaiMsg:"",nilaiErr:false,tpKelas:4,tpMapel:"Matematika"};
+var KELAS=[];for(var g=1;g<=6;g++)["A","B","C","D"].forEach(function(h){KELAS.push(g+h)});
+var NAMA=["Aisyah Putri","Bima Aditya","Citra Lestari","Dimas Prasetyo","Eka Nuraini","Fajar Ramadhan","Gita Amelia","Hadi Saputra","Intan Permata","Joko Santoso","Kirana Ayu","Lutfi Hakim","Maya Anggraini","Naufal Rizki","Olivia Sari","Putra Wijaya","Qonita Zahra","Rafi Akbar","Salsabila Nisa","Taufik Hidayat","Umi Kulsum","Vino Alvaro","Wulan Dari","Yusuf Maulana","Zahra Aulia","Andi Kurnia","Bella Safira","Cahya Nugroho","Dewi Sartika","Erlangga Putra"];
+var siswa=[];KELAS.forEach(function(k,ki){for(var j=0;j<12;j++){var i=ki*12+j;
+ siswa.push({id:i+1,nama:NAMA[(i*7+ki)%NAMA.length],kelas:k,nisn:"31"+(10000000+i*137),jk:i%2?"P":"L",absen:"H",tglLahir:"",ortu:"",wa:"",alamat:"",
+ nilai:{"Matematika":62+((i*7)%38),"Bahasa Indonesia":66+((i*5)%34),"IPAS":64+((i*9)%36),"Bahasa Inggris":60+((i*11)%40)}})}});
+var jurnal=[{tgl:"Senin, 14 Des 2026",kelas:"4A",mapel:"IPAS",materi:"Harmoni dalam ekosistem: rantai makanan",catatan:"Siswa antusias membuat diagram rantai makanan berkelompok."},
+{tgl:"Jumat, 11 Des 2026",kelas:"4A",mapel:"Matematika",materi:"Pecahan senilai",catatan:"5 siswa masih perlu pendampingan, dijadwalkan remedial."}];
+var catatan=[{siswa:"Bima Aditya",isi:"Sering terlambat masuk kelas minggu ini, sudah dibicarakan dengan orang tua.",tgl:"12 Des 2026"},
+{siswa:"Kirana Ayu",isi:"Juara 1 lomba membaca puisi tingkat sekolah.",tgl:"10 Des 2026"}];
+var cepat=["Siapkan soal ulangan IPAS Bab 3 untuk Kamis","Hubungi orang tua siswa yang belum mengumpulkan tugas","Cetak daftar hadir semester genap"];
+var agenda=[{tgl:"15 Des 2026",judul:"Rapat guru & persiapan rapor",ket:"Ruang guru, 13.00 WIB"},
+{tgl:"18 Des 2026",judul:"Pembagian rapor semester ganjil",ket:"Di kelas masing-masing"},
+{tgl:"21 Des 2026 – 3 Jan 2027",judul:"Libur semester",ket:"Masuk kembali 4 Januari 2027"}];
+var tugas=[{judul:"PR Matematika: pecahan senilai hal. 42",kelas:"4A",tempo:"16 Des 2026",status:"Berlangsung"},
+{judul:"Membaca cerita & menulis ringkasan",kelas:"4A",tempo:"17 Des 2026",status:"Berlangsung"},
+{judul:"Proyek IPAS: poster rantai makanan",kelas:"5A",tempo:"12 Des 2026",status:"Selesai"}];
+var inventaris=[["Proyektor kelas","4 unit","Baik"],["Laptop guru","12 unit","Baik"],["Buku paket IPAS kelas 4","86 eksemplar","Baik"],["Meja & kursi siswa","324 set","3 perlu perbaikan"],["Papan tulis putih","24 unit","Baik"]];
+var pengumuman=[{judul:"Libur semester 21 Desember 2026 – 3 Januari 2027",isi:"Siswa masuk kembali Senin, 4 Januari 2027."},
+{judul:"Pengumpulan nilai rapor",isi:"Nilai akhir semester dikumpulkan ke TU paling lambat 16 Desember 2026."}];
+
+var MENUS=[
+ {g:"Utama",items:[["dashboard","🏠","Dashboard"],["siswa","🧒","Data Siswa"],["absen","✅","Absen Kelas"],["jurnal","📓","Jurnal Kelas"]]},
+ {g:"Pembelajaran",items:[["tujuan","🎯","Tujuan Pembelajaran"],["catatan","📝","Catatan Siswa"],["les","📖","Jurnal Les Membaca"],["nilai","📊","Nilai & Analisis"],["remedial","🔁","Remedial"],["tugas","📌","Tugas & PR"]]},
+ {g:"Kelas & Komunikasi",items:[["agenda","🗓️","Kalender & Agenda"],["ortu","💬","Komunikasi Orang Tua"],["cepat","⚡","Catatan Cepat"]]},
+ {g:"Administrasi",items:[["rekap","🗃️","Rekap per Semester"],["surat","✉️","Surat Aktif & Pindah"],["inventaris","🧰","Inventaris"],["pengumuman","📣","Pengumuman"],["unduh","⬇️","Unduh & Simpan Data"]]},
+ {g:"Akun",items:[["profil","👤","Profil Guru"],["pengaturan","⚙️","Pengaturan KKM"]]}
+];
+function fullAccess(){return state.role==="TU"||state.role==="Kepala Sekolah"}
+function mySiswa(){return fullAccess()?siswa:siswa.filter(function(s){return s.kelas===state.rombel})}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function toast(m){var t=document.getElementById("toast");t.textContent=m;t.classList.add("show");setTimeout(function(){t.classList.remove("show")},2600)}
+function avg(s){var v=Object.values(s.nilai).filter(function(x){return x>0});return v.length?Math.round(v.reduce(function(a,b){return a+b},0)/v.length):0}
+function avgMapel(ms,m){var v=ms.map(function(s){return s.nilai[m]}).filter(function(x){return x>0});return v.length?Math.round(v.reduce(function(a,b){return a+b},0)/v.length):0}
+function statusSiswa(s){var a=avg(s);return a===0?"Belum ada nilai":a>=state.kkm?"Tuntas":"Remedial"}
+
+
+/* ===== UNDUH (Excel/Word) & IMPORT SISWA ===== */
+var MAPELS=["Matematika","Bahasa Indonesia","IPAS","Bahasa Inggris"];
+var DL_LIST=[
+ ["dashboard","Ringkasan Dashboard","Excel","Jumlah siswa, kehadiran, rata-rata nilai, dan remedial"],
+ ["siswa","Data Siswa","Excel","Hanya data siswa: nama, kelas, NISN, orang tua, dan kontak — tanpa nilai"],
+ ["tujuan","Tujuan Pembelajaran","Excel","TP kelas & mata pelajaran terpilih sesuai Kurikulum Merdeka (atur di menu Tujuan Pembelajaran)"],
+ ["absen","Absen Kelas","Excel","Kehadiran hari ini: hadir, sakit, izin, alpa"],
+ ["nilai","Data Nilai","Excel","File terpisah dari data siswa: nilai per mata pelajaran beserta analisis ketuntasan"],
+ ["remedial","Daftar Remedial","Excel","Siswa di bawah KKM dan mata pelajarannya"],
+ ["rekap","Rekap per Semester","Excel","Ringkasan semester dan peringkat siswa"],
+ ["les","Jurnal Les Membaca","Excel","Tahap membaca siswa kelas 1 sampai 3"],
+ ["inventaris","Inventaris","Excel","Barang milik sekolah dan kondisinya"],
+ ["jurnal","Jurnal Kelas","Word","Catatan pembelajaran setiap pertemuan"],
+ ["catatan","Catatan Siswa","Word","Perkembangan dan prestasi tiap siswa"],
+ ["tugas","Tugas & PR","Word","Daftar tugas dan batas pengumpulannya"],
+ ["agenda","Kalender & Agenda","Word","Kegiatan sekolah dan kelas"],
+ ["pengumuman","Pengumuman","Word","Informasi resmi sekolah"],
+ ["cepat","Catatan Cepat","Word","Pengingat pribadi guru"],
+ ["ortu","Komunikasi Orang Tua","Word","Contoh pesan untuk orang tua siswa"],
+ ["surat","Surat Aktif & Pindah","Word","Surat keterangan siap diisi dan dicetak"],
+ ["profil","Profil Guru","Word","Data akun, peran, kelas, dan KKM"]
+];
+function stamp(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function scopeSuffix(){return fullAccess()?"Semua-Kelas":"Kelas-"+state.rombel}
+function scopeText(){return fullAccess()?"Semua kelas (akses "+state.role+")":"Kelas "+state.rombel+" (akses "+state.role+")"}
+function saveBlob(blob,name){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800)}
+function downloadExcel(sheets,filename){
+ if(window.XLSX){
+  var wb=XLSX.utils.book_new();
+  sheets.forEach(function(sh){
+   var ws=XLSX.utils.aoa_to_sheet(sh.rows);
+   ws["!cols"]=sh.rows.reduce(function(w,r){r.forEach(function(c,i){var l=String(c==null?"":c).length+2;if(!w[i]||w[i].wch<l)w[i]={wch:Math.min(l,44)}});return w},[]);
+   XLSX.utils.book_append_sheet(wb,ws,sh.name.slice(0,31));
+  });
+  XLSX.writeFile(wb,filename);
+ }else{ /* cadangan bila pustaka Excel tidak termuat: berkas .xls yang tetap dibuka Excel */
+  var html='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>'
+   +sheets.map(function(sh){return "<h3>"+esc(sh.name)+"</h3><table border=1>"+sh.rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+esc(c==null?"":c)+"</td>"}).join("")+"</tr>"}).join("")+"</table>"}).join("")
+   +"</body></html>";
+  saveBlob(new Blob(["\ufeff"+html],{type:"application/vnd.ms-excel"}),filename.replace(/\.xlsx$/i,".xls"));
+ }
+ toast("Berkas Excel diunduh: "+filename);
+}
+function downloadWord(title,sections,filename){
+ var body=sections.map(function(sec){
+  var h="<h3>"+esc(sec.h)+"</h3>";
+  var ps=(sec.p||[]).map(function(t){return "<p>"+esc(t).replace(/\n/g,"<br>")+"</p>"}).join("");
+  var tb="";
+  if(sec.table&&sec.table.length){
+   tb="<table>"+sec.table.map(function(r,i){return "<tr>"+r.map(function(c){return (i===0?"<th>":"<td>")+esc(c==null?"":c)+(i===0?"</th>":"</td>")}).join("")+"</tr>"}).join("")+"</table>";
+  }
+  return h+ps+tb;
+ }).join("");
+ var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>'+esc(title)+'</title>'
+  +'<style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#17301f}h1{font-size:16pt;color:#073d27;margin:0}h2{font-size:13pt;color:#0b5d3b;margin:2px 0 4px}h3{font-size:12pt;color:#073d27;margin:18px 0 6px}.meta{color:#5c7263;font-size:10pt;margin-bottom:10px}table{border-collapse:collapse;width:100%;margin:6px 0 12px}th,td{border:1px solid #9db8a4;padding:5px 7px;text-align:left;vertical-align:top}th{background:#dff0e2}</style></head><body>'
+  +"<h1>SD Bina Bangsa 01</h1><h2>"+esc(title)+"</h2>"
+  +'<p class="meta">'+esc(scopeText())+" &bull; Diunduh "+stamp()+" &bull; "+esc(state.email||state.role)+"</p>"
+  +body+"</body></html>";
+ saveBlob(new Blob(["\ufeff"+html],{type:"application/msword"}),filename);
+ toast("Berkas Word diunduh: "+filename);
+}
+function siswaRows(list){
+ /* File data siswa MURNI: hanya identitas siswa, tanpa nilai sama sekali.
+    Nilai berada di file terpisah (menu Nilai & Analisis). */
+ var rows=[["No","Nama Siswa","Kelas","NISN","Jenis Kelamin","Tanggal Lahir","Nama Orang Tua","No WhatsApp Orang Tua","Alamat"]];
+ list.slice().sort(function(a,b){return a.kelas.localeCompare(b.kelas)||a.nama.localeCompare(b.nama)})
+ .forEach(function(s,i){rows.push([i+1,s.nama,s.kelas,s.nisn,s.jk==="L"?"Laki-laki":s.jk==="P"?"Perempuan":s.jk,s.tglLahir||"",s.ortu||"",s.wa||"",s.alamat||""])});
+ return rows;
+}
+function myJurnal(){return fullAccess()?jurnal:jurnal.filter(function(j){return j.kelas===state.rombel})}
+function myTugas(){return fullAccess()?tugas:tugas.filter(function(t){return t.kelas===state.rombel})}
+function lesData(){
+ var tahap=["Mengenal huruf","Membaca suku kata","Membaca kata","Membaca kalimat","Membaca lancar"];
+ return siswa.filter(function(s){return "123".indexOf(s.kelas[0])>-1}).slice(0,10)
+  .map(function(s,i){return [s.nama,s.kelas,tahap[i%5],((i%5)+1)*20+"%"]});
+}
+function buildDataset(key){
+ var ms=mySiswa(),rows,sec;
+ if(key==="dashboard"){
+  var bernilai=ms.filter(function(s){return avg(s)>0});
+  rows=[["Keterangan","Isi"],["Peran",state.role],["Cakupan",scopeText()],["Jumlah siswa",ms.length],
+   ["Hadir hari ini",ms.filter(function(s){return s.absen==="H"}).length],
+   ["Rata-rata nilai",bernilai.length?Math.round(bernilai.reduce(function(a,s){return a+avg(s)},0)/bernilai.length):"-"],
+   ["KKM",state.kkm],["Perlu remedial",ms.filter(function(s){return avg(s)>0&&avg(s)<state.kkm}).length]];
+  MAPELS.forEach(function(m){rows.push(["Rata-rata "+m,avgMapel(ms,m)||"-"])});
+  return {title:"Ringkasan Dashboard",sheets:[{name:"Ringkasan",rows:rows}],sections:[{h:"Ringkasan Dashboard",table:rows}]};
+ }
+ if(key==="tujuan"){rows=tpRows(state.tpMapel,state.tpKelas);
+  return {title:"Tujuan Pembelajaran "+state.tpMapel+" Kelas "+state.tpKelas,
+   sheets:[{name:"TP Kelas "+state.tpKelas,rows:rows}],
+   sections:[{h:"Tujuan Pembelajaran "+state.tpMapel+" — Kelas "+state.tpKelas+" (Fase "+tpFase(state.tpKelas)+", Kurikulum Merdeka)",
+    p:[TP[state.tpMapel].ket,"Capaian Pembelajaran Fase "+tpFase(state.tpKelas)+": "+TP[state.tpMapel].cp[tpFase(state.tpKelas)],tpStatus(state.tpMapel,state.tpKelas)],table:rows}]};}
+ if(key==="siswa"){rows=siswaRows(ms);
+  return {title:"Data Siswa (tanpa nilai)",sheets:[{name:"Data Siswa",rows:rows}],sections:[{h:"Data Siswa — "+scopeText()+" (file ini hanya data siswa, tanpa nilai)",table:rows}]};}
+ if(key==="absen"){
+  var ket={H:"Hadir",S:"Sakit",I:"Izin",A:"Alpa"};
+  rows=[["No","Nama Siswa","Kelas","Kehadiran"]].concat(ms.map(function(s,i){return [i+1,s.nama,s.kelas,ket[s.absen]]}));
+  var ring=[["Kehadiran","Jumlah"]].concat(["H","S","I","A"].map(function(v){return [ket[v],ms.filter(function(s){return s.absen===v}).length]}));
+  return {title:"Absen Kelas",sheets:[{name:"Absensi",rows:rows},{name:"Ringkasan Absensi",rows:ring}],
+   sections:[{h:"Ringkasan kehadiran",table:ring},{h:"Absen Kelas — "+scopeText(),table:rows}]};
+ }
+ if(key==="nilai"){
+  rows=[["No","Nama Siswa","Kelas"].concat(MAPELS).concat(["Rata-rata","Status"])]
+   .concat(ms.map(function(s,i){return [i+1,s.nama,s.kelas].concat(MAPELS.map(function(m){return s.nilai[m]||""})).concat([avg(s)||"",statusSiswa(s)])}));
+  var an=[["Mata Pelajaran","Rata-rata","Siswa Tuntas","Total Siswa","KKM"]]
+   .concat(MAPELS.map(function(m){return [m,avgMapel(ms,m)||"-",ms.filter(function(s){return s.nilai[m]>=state.kkm}).length,ms.length,state.kkm]}));
+  return {title:"Data Nilai (file terpisah dari data siswa)",sheets:[{name:"Data Nilai",rows:rows},{name:"Analisis Nilai",rows:an}],
+   sections:[{h:"Analisis per mata pelajaran",table:an},{h:"Nilai siswa — "+scopeText(),table:rows}]};
+ }
+ if(key==="remedial"){
+  var rem=ms.filter(function(s){return avg(s)>0&&avg(s)<state.kkm});
+  rows=[["No","Nama Siswa","Kelas","Rata-rata","Mata Pelajaran di Bawah KKM"]]
+   .concat(rem.map(function(s,i){return [i+1,s.nama,s.kelas,avg(s),MAPELS.filter(function(m){return s.nilai[m]>0&&s.nilai[m]<state.kkm}).join(", ")]}));
+  if(!rem.length)rows.push(["","Semua siswa sudah tuntas","","",""]);
+  return {title:"Daftar Remedial (KKM "+state.kkm+")",sheets:[{name:"Remedial",rows:rows}],sections:[{h:"Daftar Remedial — "+scopeText(),table:rows}]};
+ }
+ if(key==="rekap"){
+  var ring2=[["Keterangan","Isi"],["Cakupan",scopeText()],["Siswa dalam rekap",ms.length],
+   ["Tuntas (rata-rata ≥ KKM "+state.kkm+")",ms.filter(function(s){return avg(s)>=state.kkm}).length],
+   ["Remedial",ms.filter(function(s){return avg(s)>0&&avg(s)<state.kkm}).length],
+   ["Belum ada nilai",ms.filter(function(s){return avg(s)===0}).length]];
+  var peringkat=[["Peringkat","Nama Siswa","Kelas","Rata-rata"]]
+   .concat(ms.filter(function(s){return avg(s)>0}).sort(function(a,b){return avg(b)-avg(a)})
+   .map(function(s,i){return [i+1,s.nama,s.kelas,avg(s)]}));
+  return {title:"Rekap & Laporan per Semester",sheets:[{name:"Rekap Semester",rows:ring2},{name:"Peringkat",rows:peringkat}],
+   sections:[{h:"Ringkasan semester",table:ring2},{h:"Peringkat siswa",table:peringkat}]};
+ }
+ if(key==="les"){rows=[["Nama Siswa","Kelas","Tahap Membaca","Kemajuan"]].concat(lesData());
+  return {title:"Jurnal Les Membaca Kelas 1–3",sheets:[{name:"Les Membaca",rows:rows}],sections:[{h:"Jurnal Les Membaca",table:rows}]};}
+ if(key==="inventaris"){rows=[["Barang","Jumlah","Kondisi"]].concat(inventaris);
+  return {title:"Inventaris Sekolah",sheets:[{name:"Inventaris",rows:rows}],sections:[{h:"Inventaris Sekolah",table:rows}]};}
+ if(key==="jurnal"){
+  var jj=myJurnal();
+  rows=[["Tanggal","Kelas","Mata Pelajaran","Materi","Catatan Pembelajaran"]]
+   .concat(jj.map(function(j){return [j.tgl,j.kelas,j.mapel,j.materi,j.catatan]}));
+  sec=jj.map(function(j){return {h:j.mapel+" — "+j.materi,p:["Kelas "+j.kelas+" • "+j.tgl,j.catatan]}});
+  return {title:"Jurnal Kelas",sheets:[{name:"Jurnal Kelas",rows:rows}],sections:sec.length?sec:[{h:"Jurnal Kelas",p:["Belum ada jurnal."]}]};
+ }
+ if(key==="catatan"){
+  rows=[["Siswa","Tanggal","Catatan"]].concat(catatan.map(function(c){return [c.siswa,c.tgl,c.isi]}));
+  sec=catatan.map(function(c){return {h:c.siswa,p:[c.tgl,c.isi]}});
+  return {title:"Catatan Siswa",sheets:[{name:"Catatan Siswa",rows:rows}],sections:sec};
+ }
+ if(key==="tugas"){
+  var tt=myTugas();
+  rows=[["Judul Tugas","Kelas","Batas Pengumpulan","Status"]].concat(tt.map(function(t){return [t.judul,t.kelas,t.tempo,t.status]}));
+  return {title:"Tugas & PR",sheets:[{name:"Tugas & PR",rows:rows}],sections:[{h:"Tugas & PR — "+scopeText(),table:rows}]};
+ }
+ if(key==="agenda"){
+  rows=[["Tanggal","Kegiatan","Keterangan"]].concat(agenda.map(function(a){return [a.tgl,a.judul,a.ket]}));
+  return {title:"Kalender & Agenda Kelas",sheets:[{name:"Agenda",rows:rows}],sections:[{h:"Kalender & Agenda",table:rows}]};
+ }
+ if(key==="pengumuman"){
+  rows=[["Judul","Isi Pengumuman"]].concat(pengumuman.map(function(p){return [p.judul,p.isi]}));
+  sec=pengumuman.map(function(p){return {h:p.judul,p:[p.isi]}});
+  return {title:"Pengumuman Sekolah",sheets:[{name:"Pengumuman",rows:rows}],sections:sec};
+ }
+ if(key==="cepat"){
+  rows=[["No","Catatan Cepat"]].concat(cepat.map(function(c,i){return [i+1,c]}));
+  return {title:"Catatan Cepat",sheets:[{name:"Catatan Cepat",rows:rows}],
+   sections:[{h:"Catatan Cepat",p:cepat.length?cepat.map(function(c,i){return (i+1)+". "+c}):["Tidak ada pengingat."]}]};
+ }
+ if(key==="ortu"){
+  var pesan="Assalamu’alaikum Bapak/Ibu, kami dari SD Bina Bangsa 01 ingin menyampaikan perkembangan putra/putri Bapak/Ibu di kelas. Terima kasih.";
+  rows=[["Untuk Orang Tua Siswa","Kelas","Contoh Pesan WhatsApp"]]
+   .concat(ms.map(function(s){return [s.nama,s.kelas,pesan]}));
+  return {title:"Komunikasi Orang Tua",sheets:[{name:"Komunikasi Ortu",rows:rows}],
+   sections:[{h:"Contoh pesan WhatsApp untuk orang tua",p:[pesan]},{h:"Daftar siswa — "+scopeText(),table:[["Nama Siswa","Kelas","No WhatsApp Orang Tua"]].concat(ms.map(function(s){return [s.nama,s.kelas,s.wa||""]}))}]};
+ }
+ if(key==="surat"){
+  rows=[["Jenis Surat","Nomor Contoh","Keterangan"],
+   ["Surat Keterangan Aktif","421.2/001/SD-BB01/XII/2026","Untuk beasiswa, PIP, dan administrasi orang tua"],
+   ["Surat Pindah","421.2/002/SD-BB01/XII/2026","Untuk siswa yang pindah ke sekolah lain"]];
+  sec=[
+   {h:"SURAT KETERANGAN AKTIF",p:["Nomor: 421.2/001/SD-BB01/XII/2026","","Yang bertanda tangan di bawah ini, Kepala SD Bina Bangsa 01, menerangkan bahwa:",
+    "Nama siswa: ……………………………………","Kelas: ……………………………………","NISN: ……………………………………","",
+    "adalah benar siswa aktif SD Bina Bangsa 01 pada tahun pelajaran berjalan. Surat keterangan ini dibuat untuk keperluan …………………………………….",
+    "","","Kepala Sekolah,","","……………………………………"]},
+   {h:"SURAT KETERANGAN PINDAH",p:["Nomor: 421.2/002/SD-BB01/XII/2026","","Yang bertanda tangan di bawah ini, Kepala SD Bina Bangsa 01, menerangkan bahwa:",
+    "Nama siswa: ……………………………………","Kelas: ……………………………………","NISN: ……………………………………","",
+    "telah mengajukan pindah ke sekolah …………………………………… dengan alasan …………………………………….",
+    "","","Kepala Sekolah,","","……………………………………"]}];
+  return {title:"Surat Aktif & Pindah",sheets:[{name:"Surat",rows:rows}],sections:sec};
+ }
+ /* profil */
+ rows=[["Keterangan","Isi"],["Email",state.email],["Peran",state.role],
+  ["Akses",fullAccess()?"Semua kelas dan semua menu":"Kelas "+state.rombel]];
+ if(state.role==="Guru Mapel")rows.push(["Mata pelajaran",state.mapel]);
+ rows.push(["KKM",state.kkm],["Sekolah","SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa"]);
+ return {title:"Profil Guru",sheets:[{name:"Profil Guru",rows:rows}],sections:[{h:"Profil Guru",table:rows}]};
+}
+function dlDataset(key){
+ var item=DL_LIST.find(function(x){return x[0]===key})||["","Data","Excel"];
+ var d=buildDataset(key);
+ var base=item[1].replace(/[^A-Za-z0-9]+/g,"-")+"-"+scopeSuffix()+"-"+stamp();
+ if(item[2]==="Word")downloadWord(d.title,d.sections,base+".doc");
+ else downloadExcel(d.sheets,base+".xlsx");
+}
+function dlSiswaKelas(kelas){
+ var list=siswa.filter(function(s){return s.kelas===kelas});
+ downloadExcel([{name:"Data Siswa "+kelas,rows:siswaRows(list)}],"Data-Siswa-Kelas-"+kelas+"-"+stamp()+".xlsx");
+}
+/* Tidak ada lagi satu berkas Excel berisi semua data, supaya file data siswa
+   tetap murni tanpa nilai dan file data nilai tetap terpisah.
+   Gabungan Word hanya untuk data berbentuk tulisan. */
+function dlTulisanWord(){
+ var sections=[];
+ DL_LIST.filter(function(it){return it[2]==="Word"}).forEach(function(it){
+  buildDataset(it[0]).sections.forEach(function(sec){sections.push(sec)})});
+ downloadWord("Data Tulisan Aplikasi Guru SD Bina Bangsa 01",sections,"Data-Tulisan-Aplikasi-Guru-"+scopeSuffix()+"-"+stamp()+".doc");
+}
+function dlNilaiKelas(kelas){
+ var list=siswa.filter(function(s){return s.kelas===kelas});
+ var rows=[["No","Nama Siswa","NISN","Kelas"].concat(MAPELS).concat(["Rata-rata","Status"])]
+  .concat(list.map(function(s,i){return [i+1,s.nama,s.nisn,s.kelas].concat(MAPELS.map(function(m){return s.nilai[m]||""})).concat([avg(s)||"",statusSiswa(s)])}));
+ var an=[["Mata Pelajaran","Rata-rata Kelas "+kelas,"Siswa Tuntas","Total Siswa","KKM"]]
+  .concat(MAPELS.map(function(m){return [m,avgMapel(list,m)||"-",list.filter(function(s){return s.nilai[m]>=state.kkm}).length,list.length,state.kkm]}));
+ downloadExcel([{name:"Data Nilai "+kelas,rows:rows},{name:"Analisis Nilai",rows:an}],
+  "Data-Nilai-Kelas-"+kelas+"-"+stamp()+".xlsx");
+}
+function templateSiswa(kelas){
+ var head=["No","Nama Siswa","NISN","Jenis Kelamin (L/P)","Tanggal Lahir","Nama Orang Tua","No WhatsApp Orang Tua","Alamat"];
+ var rows=[["FORMAT IMPORT DATA SISWA — KELAS "+kelas],["SD Bina Bangsa 01 — file ini HANYA data siswa, tanpa nilai. Isi mulai baris di bawah judul kolom, hapus baris contoh"],[],head,
+  [1,"Contoh: Aisyah Putri","3101234567","P","2017-05-12","Budi Santoso","081234567890","Jl. Mawar No. 1"],
+  [2,"Contoh: Bima Aditya","3101234568","L","2017-08-03","Agus Wijaya","081298765432","Jl. Melati No. 2"]];
+ for(var i=0;i<28;i++)rows.push([i+3,"","","","","","",""]);
+ var petunjuk=[["PETUNJUK MENGISI FORMAT IMPORT SISWA"],["Kelas tujuan",kelas],[],
+  ["1","Pilih kelas tujuan di aplikasi, lalu unduh format ini. Satu berkas untuk satu kelas."],
+  ["2","Isi nama siswa dan data identitas lainnya. File ini tidak memuat nilai — nilai diisi lewat file nilai terpisah di menu Nilai & Analisis."],
+  ["3","Hapus dua baris contoh sebelum diimpor (baris contoh juga otomatis dilewati aplikasi)."],
+  ["4","Jenis kelamin cukup ditulis L atau P. Tanggal lahir contoh: 2017-05-12."],
+  ["5","Simpan berkas, lalu di aplikasi ketuk Import Excel dan pilih berkas ini."],
+  ["6","Siswa dengan NISN yang sudah ada akan dilewati supaya tidak dobel."]];
+ downloadExcel([{name:"Format Import Siswa",rows:rows},{name:"Petunjuk",rows:petunjuk}],
+  "Format-Import-Siswa-Kelas-"+kelas+".xlsx");
+}
+function parseCSV(text){
+ var first=text.split(/\r?\n/)[0]||"";
+ var delim=(first.split(";").length>first.split(",").length)?";":",";
+ var rows=[],row=[],cell="",q=false;
+ for(var i=0;i<text.length;i++){var c=text[i];
+  if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+  else if(c==='"')q=true;
+  else if(c===delim){row.push(cell);cell=""}
+  else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell);cell="";rows.push(row);row=[]}
+  else cell+=c;
+ }
+ row.push(cell);rows.push(row);
+ return rows;
+}
+function readRows(file,done){
+ var ext=(file.name.split(".").pop()||"").toLowerCase();
+ file.arrayBuffer().then(function(buf){
+  var rows;
+  try{
+   if(ext==="csv"||ext==="txt"){rows=parseCSV(new TextDecoder("utf-8").decode(buf))}
+   else if(window.XLSX){
+    var wb=XLSX.read(new Uint8Array(buf),{type:"array"});
+    rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:false});
+   }else{done("Pustaka Excel belum termuat. Periksa koneksi internet, atau simpan berkas sebagai CSV lalu impor lagi.");return}
+  }catch(e){done("Berkas tidak bisa dibaca. Pastikan berkasnya Excel (.xlsx/.xls) atau CSV dari format yang diunduh.");return}
+  done(null,rows);
+ }).catch(function(){done("Berkas tidak bisa dibaca. Coba pilih berkasnya sekali lagi.")});
+}
+function importSiswaFile(file,kelasTujuan,done){
+ readRows(file,function(err,rows){if(err){done({err:err});return}processImport(rows,kelasTujuan,done)});
+}
+/* ===== FILE DATA NILAI (terpisah dari file data siswa) ===== */
+function templateNilai(kelas){
+ var list=siswa.filter(function(x){return x.kelas===kelas})
+  .slice().sort(function(a,b){return a.nama.localeCompare(b.nama)});
+ var head=["No","Nama Siswa","NISN"].concat(MAPELS.map(function(m){return "Nilai "+m}));
+ var rows=[["FORMAT IMPORT DATA NILAI — KELAS "+kelas],
+  ["SD Bina Bangsa 01 — file ini HANYA data nilai, terpisah dari file data siswa. Nama & NISN sudah terisi dari data siswa kelas "+kelas+", tinggal isi nilainya (0–100)"],[],head]
+  .concat(list.map(function(x,i){return [i+1,x.nama,x.nisn,"","","",""]}));
+ if(!list.length)rows.push([1,"Contoh: Aisyah Putri","3101234567",85,88,80,90]);
+ var petunjuk=[["PETUNJUK MENGISI FORMAT IMPORT NILAI"],["Kelas tujuan",kelas],[],
+  ["1","Pastikan data siswanya sudah masuk lewat menu Data Siswa. File nilai ini terpisah dari file data siswa."],
+  ["2","Isi nilai 0 sampai 100 pada kolom mata pelajaran. Kolom yang dikosongkan tidak mengubah nilai lama."],
+  ["3","Jangan mengubah NISN — NISN dipakai aplikasi untuk mencocokkan nilai dengan siswanya."],
+  ["4","Simpan berkas, lalu di menu Nilai & Analisis ketuk Import Nilai Excel dan pilih berkas ini."],
+  ["5","Baris yang siswanya tidak ditemukan akan dilewati dan dilaporkan."]];
+ downloadExcel([{name:"Format Import Nilai",rows:rows},{name:"Petunjuk",rows:petunjuk}],
+  "Format-Import-Nilai-Kelas-"+kelas+".xlsx");
+}
+function importNilaiFile(file,kelasTujuan,done){
+ readRows(file,function(err,rows){if(err){done({err:err});return}processImportNilai(rows,kelasTujuan,done)});
+}
+function processImportNilai(rows,kelasTujuan,done){
+ var headIdx=-1;
+ for(var i=0;i<Math.min(rows.length,8);i++){
+  var isi2=rows[i].filter(function(c){return String(c).trim()!==""});
+  if(isi2.length>=3&&rows[i].some(function(c){return /^(nama|nisn|nilai)\b/.test(String(c).trim().toLowerCase())})){headIdx=i;break}
+ }
+ var col={},mapelCol={};
+ if(headIdx>-1){
+  rows[headIdx].forEach(function(c,i){
+   var h=String(c).toLowerCase().replace(/[^a-z]/g,"");
+   if(h.indexOf("namasiswa")>-1||h==="nama")col.nama=i;
+   else if(h.indexOf("nisn")>-1)col.nisn=i;
+   else if(h==="kelas"||h==="rombel")col.kelas=i;
+   MAPELS.forEach(function(m){
+    if(h.indexOf(m.toLowerCase().replace(/[^a-z]/g,""))>-1)mapelCol[m]=i;
+   });
+  });
+ }
+ if(!Object.keys(mapelCol).length){
+  done({err:"Kolom nilai tidak ditemukan. Gunakan format nilai yang diunduh dari menu Nilai & Analisis (ada kolom Nilai Matematika, Nilai Bahasa Indonesia, dan seterusnya)."});return;
+ }
+ var fileKelas="";
+ for(var t=0;t<=Math.max(headIdx,0)&&t<rows.length;t++){
+  var mm=rows[t].join(" ").toUpperCase().match(/KELAS\s*([1-6][A-D])\b/);
+  if(mm){fileKelas=mm[1];break}
+ }
+ if(fileKelas&&!fullAccess()&&fileKelas!==state.rombel){
+  done({err:"Berkas nilai ini untuk kelas "+fileKelas+", sedangkan akses Anda kelas "+state.rombel+". Unduh format nilai kelas "+state.rombel+" lalu impor lagi."});return;
+ }
+ var tujuan=fileKelas||kelasTujuan;
+ function cell(r,k){return col[k]===undefined?"":String(r[col[k]]==null?"":r[col[k]]).trim()}
+ var updated=0,notFound=0,skipLain=0,skipContoh=0;
+ for(var r=headIdx+1;r<rows.length;r++){
+  var row=rows[r],nama=cell(row,"nama"),nisn=cell(row,"nisn").replace(/\.0$/,"");
+  if(!nama&&!nisn)continue;
+  if(/^contoh/i.test(nama)){skipContoh++;continue}
+  var kelasKolom=cell(row,"kelas").toUpperCase().replace(/\s/g,"");
+  var kelas=(KELAS.indexOf(kelasKolom)>-1)?kelasKolom:tujuan;
+  if(!fullAccess()&&kelas!==state.rombel){skipLain++;continue}
+  var target=null;
+  if(nisn&&nisn!=="-")target=siswa.find(function(x){return x.nisn===nisn});
+  if(!target&&nama)target=siswa.find(function(x){return x.kelas===kelas&&x.nama.toLowerCase()===nama.toLowerCase()});
+  if(!target){notFound++;continue}
+  if(!fullAccess()&&target.kelas!==state.rombel){skipLain++;continue}
+  var ada=false;
+  MAPELS.forEach(function(m){
+   if(mapelCol[m]===undefined)return;
+   var raw=String(row[mapelCol[m]]==null?"":row[mapelCol[m]]).trim();
+   if(raw==="")return;
+   var v=parseFloat(raw.replace(",","."));
+   if(isNaN(v))return;
+   target.nilai[m]=Math.max(0,Math.min(100,Math.round(v)));ada=true;
+  });
+  if(ada)updated++;
+ }
+ done({updated:updated,notFound:notFound,skipLain:skipLain,skipContoh:skipContoh,kelas:tujuan});
+}
+function processImport(rows,kelasTujuan,done){
+ var headIdx=-1;
+ for(var i=0;i<Math.min(rows.length,8);i++){
+  var isi=rows[i].filter(function(c){return String(c).trim()!==""});
+  if(isi.length>=3&&rows[i].some(function(c){return /nama/.test(String(c).toLowerCase())})){headIdx=i;break}
+ }
+ var col={};
+ if(headIdx>-1){
+  rows[headIdx].forEach(function(c,i){
+   var h=String(c).toLowerCase().replace(/[^a-z]/g,"");
+   if(h.indexOf("namasiswa")>-1||h==="nama")col.nama=i;
+   else if(h.indexOf("nisn")>-1)col.nisn=i;
+   else if(h.indexOf("jeniskelamin")>-1||h==="jk"||h==="lp")col.jk=i;
+   else if(h.indexOf("tanggallahir")>-1)col.tglLahir=i;
+   else if(h.indexOf("whatsapp")>-1||h.indexOf("nohp")>-1||h.indexOf("telepon")>-1)col.wa=i;
+   else if(h.indexOf("orangtua")>-1)col.ortu=i;
+   else if(h.indexOf("alamat")>-1)col.alamat=i;
+   else if(h==="kelas"||h==="rombel")col.kelas=i;
+   /* kolom nilai (bila ada di berkas lama) sengaja diabaikan:
+      nilai masuk lewat file nilai terpisah */
+  });
+ }
+ if(col.nama===undefined){col={nama:1,nisn:2,jk:3,tglLahir:4,ortu:5,wa:6,alamat:7};headIdx=-1}
+ /* kelas dari judul berkas format, mis. "FORMAT IMPORT DATA SISWA — KELAS 4A" */
+ var fileKelas="";
+ for(var t=0;t<=Math.max(headIdx,0)&&t<rows.length;t++){
+  var m=rows[t].join(" ").toUpperCase().match(/KELAS\s*([1-6][A-D])\b/);
+  if(m){fileKelas=m[1];break}
+ }
+ if(fileKelas&&!fullAccess()&&fileKelas!==state.rombel){
+  done({err:"Berkas ini format untuk kelas "+fileKelas+", sedangkan akses Anda kelas "+state.rombel+". Unduh format kelas "+state.rombel+" lalu impor lagi."});return;
+ }
+ var tujuan=fileKelas||kelasTujuan;
+ var added=0,skipContoh=0,skipDobel=0,skipLain=0,perKelas={};
+ var maxId=siswa.reduce(function(a,s){return Math.max(a,s.id)},0);
+ function cell(r,k){return col[k]===undefined?"":String(r[col[k]]==null?"":r[col[k]]).trim()}
+ for(var r=headIdx+1;r<rows.length;r++){
+  var row=rows[r],nama=cell(row,"nama");
+  if(!nama)continue;
+  if(/^contoh/i.test(nama)){skipContoh++;continue}
+  var kelas=tujuan,kelasKolom=cell(row,"kelas").toUpperCase().replace(/\s/g,"");
+  if(KELAS.indexOf(kelasKolom)>-1){
+   if(!fullAccess()&&kelasKolom!==state.rombel){skipLain++;continue}
+   kelas=kelasKolom;
+  }
+  var nisn=cell(row,"nisn").replace(/\.0$/,"");
+  var dobel=siswa.some(function(s){return (nisn&&s.nisn===nisn)||(s.kelas===kelas&&s.nama.toLowerCase()===nama.toLowerCase())});
+  if(dobel){skipDobel++;continue}
+  var jkRaw=cell(row,"jk").toUpperCase();
+  siswa.push({id:++maxId,nama:nama,kelas:kelas,nisn:nisn||"-",
+   jk:jkRaw.indexOf("P")===0||jkRaw.indexOf("PEREMPUAN")>-1?"P":jkRaw.indexOf("L")===0?"L":"-",
+   absen:"H",tglLahir:cell(row,"tglLahir"),ortu:cell(row,"ortu"),wa:cell(row,"wa"),alamat:cell(row,"alamat"),
+   nilai:{"Matematika":0,"Bahasa Indonesia":0,"IPAS":0,"Bahasa Inggris":0}});
+  added++;perKelas[kelas]=(perKelas[kelas]||0)+1;
+ }
+ done({added:added,skipContoh:skipContoh,skipDobel:skipDobel,skipLain:skipLain,perKelas:perKelas});
+}
+
+/* ===== TUJUAN PEMBELAJARAN (Kurikulum Merdeka SD) =====
+   Disusun per fase: Fase A = kelas 1–2, Fase B = kelas 3–4, Fase C = kelas 5–6.
+   TP di bawah adalah turunan Capaian Pembelajaran Kurikulum Merdeka yang
+   dirinci per tingkat kelas; sesuaikan dengan ATP dan modul ajar sekolah. */
+var TP_ORDER=["Pendidikan Agama dan Budi Pekerti","Pendidikan Pancasila","Bahasa Indonesia","Matematika","IPAS","Seni Budaya","PJOK","Bahasa Inggris","Koding dan Kecerdasan Artifisial"];
+function tpFase(k){return k<=2?"A":k<=4?"B":"C"}
+function tpStatus(mapel,kelas){
+ if(mapel==="IPAS"&&kelas<=2)return "Kelas 1–2 IPAS belum menjadi mata pelajaran tersendiri di Kurikulum Merdeka; TP berikut adalah fondasi sains & sosial yang terintegrasi dalam pembelajaran tematik/Bahasa Indonesia–Matematika.";
+ if(mapel==="Bahasa Inggris")return "Di SD, Bahasa Inggris berkedudukan sebagai muatan lokal/pilihan sesuai ketentuan dan kesiapan sekolah.";
+ if(mapel==="Koding dan Kecerdasan Artifisial"&&kelas<=4)return "Koding & KA adalah mata pelajaran pilihan mulai kelas 5 SD bila diselenggarakan sekolah; kelas 1–4 TP berikut adalah fondasi berpikir komputasional yang terintegrasi.";
+ if(mapel==="Koding dan Kecerdasan Artifisial")return "Mata pelajaran pilihan mulai kelas 5 SD, bila diselenggarakan sekolah.";
+ if(mapel==="Seni Budaya")return "Sekolah memilih bidang seni yang diselenggarakan (Seni Rupa, Seni Musik, Seni Tari, dan/atau Seni Teater); TP berikut mencakup keempat bidang secara umum.";
+ if(mapel==="Pendidikan Agama dan Budi Pekerti")return "Sesuaikan dengan agama masing-masing peserta didik; TP berikut ditulis umum untuk semua agama.";
+ return "Mata pelajaran wajib Kurikulum Merdeka untuk kelas "+kelas+".";
+}
+var TP={
+"Pendidikan Agama dan Budi Pekerti":{ket:"Membentuk peserta didik yang beriman, bertakwa, dan berakhlak mulia sesuai agamanya, serta hidup rukun dalam keberagaman.",
+cp:{A:"Mengenal Tuhan Yang Maha Esa dan ciptaan-Nya, kitab suci dan tempat ibadah agamanya, berakhlak mulia, dan meneladani kisah tokoh agamanya.",
+B:"Memahami ajaran pokok agamanya, membaca dan memahami pesan kitab suci, beribadah dengan tertib, dan menunjukkan akhlak terpuji.",
+C:"Menghayati dan mengamalkan ajaran agamanya dalam kehidupan sehari-hari, berakhlak mulia, dan berkontribusi dalam kerukunan masyarakat."},
+kelas:{
+1:[["Keimanan","mengenal Tuhan Yang Maha Esa sebagai Pencipta dan menunjukkan rasa syukur melalui doa sederhana"],
+["Kitab Suci","mengenal kitab suci dan tempat ibadah agamanya serta bersikap hormat terhadapnya"],
+["Akhlak","bersikap jujur, sopan, dan penyayang kepada teman, guru, dan keluarga"],
+["Ibadah","melakukan tata cara ibadah sederhana agamanya dengan bimbingan guru"],
+["Teladan","menceritakan kembali kisah teladan nabi/tokoh agamanya dengan bahasa sederhana"],
+["Akhlak","menghormati teman yang berbeda agama dan hidup rukun di kelas"]],
+2:[["Keimanan","meyakini ajaran dasar agamanya dan berdoa sebelum dan sesudah kegiatan"],
+["Kitab Suci","membaca/mengenal ajaran kitab suci agamanya secara sederhana"],
+["Akhlak","menunjukkan sikap disiplin, tanggung jawab, dan tolong-menolong"],
+["Ibadah","mempraktikkan ibadah agamanya dengan bersih, tertib, dan khusyuk"],
+["Teladan","meneladani akhlak baik nabi/tokoh agamanya dalam perilaku sehari-hari"],
+["Akhlak","hidup rukun dan bekerja sama dengan teman yang berbeda latar belakang"]],
+3:[["Keimanan","memahami rukun/ajaran pokok agamanya dan mengaitkannya dengan perilaku"],
+["Kitab Suci","membaca dan memahami pesan pokok kitab suci agamanya"],
+["Akhlak","menunjukkan akhlak terpuji dan menghindari akhlak tercela di sekolah"],
+["Ibadah","melaksanakan tata cara ibadah agamanya dengan lebih tertib dan mandiri"],
+["Teladan","mengambil hikmah dari kisah nabi/tokoh agamanya untuk kehidupan"],
+["Akhlak","bersikap toleran dan bekerja sama dalam keberagaman"]],
+4:[["Keimanan","menghayati keimanan kepada Tuhan dalam sikap dan perbuatan sehari-hari"],
+["Kitab Suci","memahami ajaran kitab suci dan menerapkannya dalam kehidupan"],
+["Akhlak","bersikap jujur, amanah, dan peduli terhadap lingkungan"],
+["Ibadah","melaksanakan ibadah agamanya serta memahami maknanya"],
+["Teladan","meneladani perjuangan dan akhlak nabi/tokoh agamanya"],
+["Akhlak","menghargai keberagaman agama dan kepercayaan di lingkungan sekitar"]],
+5:[["Keimanan","memperkuat iman dan takwa melalui ibadah dan perbuatan baik"],
+["Kitab Suci","menganalisis pesan kitab suci dan mengaitkannya dengan masalah kehidupan"],
+["Akhlak","menunjukkan empati, kepedulian, dan sikap antiperundungan"],
+["Ibadah","melaksanakan ibadah secara konsisten dan merefleksikan maknanya"],
+["Teladan","memahami sejarah perkembangan agamanya dan mengambil hikmahnya"],
+["Akhlak","berperan aktif menjaga kerukunan antarumat beragama di sekolah"]],
+6:[["Keimanan","mengamalkan ajaran agamanya sebagai pedoman mengambil keputusan"],
+["Kitab Suci","memahami ajaran pokok kitab suci secara lebih utuh"],
+["Akhlak","menunjukkan integritas, tanggung jawab, dan jiwa kepemimpinan"],
+["Ibadah","menjadikan ibadah dan akhlak mulia sebagai bekal memasuki masa remaja"],
+["Teladan","meneladani nabi/tokoh agamanya dalam merencanakan masa depan"],
+["Akhlak","berkontribusi positif bagi masyarakat dengan sikap toleran dan peduli"]]}},
+
+"Pendidikan Pancasila":{ket:"Membentuk warga negara yang memahami dan mengamalkan nilai Pancasila, UUD 1945, Bhinneka Tunggal Ika, dan NKRI.",
+cp:{A:"Mengenal simbol dan bunyi sila-sila Pancasila, aturan di rumah dan sekolah, keberagaman, serta identitas bangsa Indonesia.",
+B:"Memahami makna sila-sila Pancasila, hak dan kewajiban, keberagaman budaya, dan musyawarah dalam kehidupan sehari-hari.",
+C:"Menganalisis pengamalan nilai Pancasila, norma dan hukum, demokrasi, serta peran warga negara dalam menjaga NKRI."},
+kelas:{
+1:[["Pancasila","menyebutkan bunyi sila-sila Pancasila dan mengenal simbolnya"],
+["Pancasila","berdoa, bersyukur, dan berbuat baik sebagai pengamalan sila pertama"],
+["UUD 1945","mematuhi aturan dan tata tertib kelas dengan disiplin"],
+["Bhinneka Tunggal Ika","mengenal dan menghargai keragaman teman di kelas"],
+["NKRI","mengenal bendera merah putih, lagu Indonesia Raya, dan lambang negara Garuda Pancasila"],
+["Pancasila","bergotong royong membersihkan dan merapikan kelas"]],
+2:[["Pancasila","memberi contoh perilaku sesuai sila-sila Pancasila di rumah dan sekolah"],
+["UUD 1945","menjelaskan hak dan kewajiban sebagai anak dan siswa"],
+["Pancasila","bermusyawarah memilih ketua kelompok dengan tertib"],
+["Bhinneka Tunggal Ika","menghargai perbedaan suku, bahasa, dan agama teman"],
+["NKRI","mengenal wilayah tempat tinggal dan lingkungan sekitarnya"],
+["NKRI","menjaga fasilitas sekolah dan fasilitas umum di sekitarnya"]],
+3:[["Pancasila","menjelaskan makna simbol dan nilai tiap sila Pancasila"],
+["UUD 1945","melaksanakan hak dan kewajiban sebagai siswa dan warga lingkungan"],
+["Bhinneka Tunggal Ika","mengenal keberagaman budaya Indonesia dan menghargainya"],
+["UUD 1945","memahami aturan, disiplin, dan akibat melanggar aturan"],
+["Pancasila","bekerja sama dan bergotong royong dalam kegiatan kelas/sekolah"],
+["NKRI","menjelaskan arti persatuan dan kesatuan bangsa Indonesia"]],
+4:[["Pancasila","menganalisis kesesuaian perilaku sehari-hari dengan nilai sila Pancasila"],
+["UUD 1945","mengenal UUD Negara Republik Indonesia Tahun 1945 dan aturan yang berlaku"],
+["Bhinneka Tunggal Ika","menerapkan semangat Bhinneka Tunggal Ika dalam pergaulan"],
+["Pancasila","bermusyawarah untuk mengambil keputusan bersama dan menerima hasilnya"],
+["UUD 1945","menjelaskan hak dan kewajiban warga terhadap lingkungan"],
+["NKRI","menunjukkan sikap cinta tanah air dan bangga sebagai bangsa Indonesia"]],
+5:[["Pancasila","mengamalkan nilai Pancasila dalam kehidupan bermasyarakat"],
+["UUD 1945","memahami norma dan hukum sederhana serta pentingnya menaatinya"],
+["Bhinneka Tunggal Ika","bersikap toleran dan menolak perundungan dalam keberagaman"],
+["Pancasila","memahami demokrasi dan musyawarah, termasuk pemilihan ketua kelas/OSIS cilik"],
+["NKRI","mengenal wilayah NKRI dan pentingnya menjaga kedaulatan negara"],
+["Pancasila","melaksanakan proyek gotong royong untuk kepentingan bersama"]],
+6:[["Pancasila","menjelaskan Pancasila sebagai dasar negara dan pandangan hidup bangsa"],
+["UUD 1945","menjelaskan hak asasi manusia dan kewajiban warga negara"],
+["Bhinneka Tunggal Ika","menyikapi globalisasi dengan tetap menjaga jati diri bangsa"],
+["Pancasila","memahami demokrasi dan pemilihan umum sebagai wujud kedaulatan rakyat"],
+["NKRI","menjaga persatuan dan kesatuan dalam keberagaman bangsa"],
+["NKRI","berperan sebagai warga negara yang menjaga NKRI dan lingkungan"]]}},
+
+"Bahasa Indonesia":{ket:"Mengembangkan kemampuan menyimak, membaca dan memirsa, berbicara dan mempresentasikan, serta menulis dalam Bahasa Indonesia yang baik dan benar.",
+cp:{A:"Menyimak dan memahami cerita/instruksi sederhana, membaca kata dan kalimat sederhana, berbicara menyampaikan pengalaman, dan menulis huruf, kata, serta kalimat sederhana.",
+B:"Menyimak dan memahami teks narasi dan informasi, membaca untuk menemukan informasi, berbicara dan berdiskusi, serta menulis teks sederhana dengan ejaan yang tepat.",
+C:"Menyimak dan menganalisis teks, membaca kritis berbagai genre, mempresentasikan gagasan, serta menulis teks narasi, deskripsi, eksplanasi, dan argumentasi sederhana."},
+kelas:{
+1:[["Menyimak","menyimak cerita/dongeng pendek dan menyebutkan tokoh serta peristiwa sederhana"],
+["Membaca dan Memirsa","mengenal huruf, bunyi huruf, suku kata, dan kata sederhana"],
+["Membaca dan Memirsa","membaca kata dan kalimat sangat sederhana dengan lafal yang jelas"],
+["Berbicara dan Mempresentasikan","memperkenalkan diri serta menyampaikan kebutuhan dan perasaan dengan kalimat sederhana yang sopan"],
+["Menulis","menulis huruf, kata, dan nama diri dengan benar"],
+["Menulis","menyalin dan menulis kalimat sederhana tentang pengalaman sendiri"]],
+2:[["Menyimak","menyimak instruksi dan cerita lalu menjawab pertanyaan tentang isinya"],
+["Membaca dan Memirsa","membaca teks pendek dan menemukan informasi yang tersurat"],
+["Membaca dan Memirsa","membaca lancar kalimat dan paragraf pendek dengan tanda baca yang tepat"],
+["Berbicara dan Mempresentasikan","menceritakan kembali pengalaman dan urutan peristiwa secara runtut"],
+["Menulis","menulis kalimat dengan huruf kapital dan tanda titik yang benar"],
+["Menulis","menulis teks pendek 3–5 kalimat tentang kegiatan sehari-hari"]],
+3:[["Menyimak","menyimak teks narasi dan informasi lalu menentukan gagasan pokok sederhana"],
+["Membaca dan Memirsa","membaca teks, menemukan informasi, dan mengartikan kosakata baru dengan bantuan kamus"],
+["Berbicara dan Mempresentasikan","menyampaikan pendapat dan menceritakan kembali isi teks secara runtut"],
+["Menulis","menulis paragraf sederhana dengan kalimat utama dan kalimat penjelas"],
+["Menulis","menulis pesan, surat pendek, dan pengumuman sederhana"],
+["Membaca dan Memirsa","mengidentifikasi tokoh, latar, dan amanat dalam cerita"]],
+4:[["Menyimak","menyimak teks informasi dan menganalisis isinya"],
+["Membaca dan Memirsa","membaca teks narasi dan informasi, menyimpulkan isi, dan membedakan fakta dan opini sederhana"],
+["Berbicara dan Mempresentasikan","mempresentasikan hasil pengamatan dan berdiskusi dengan santun"],
+["Menulis","menulis teks deskripsi dan narasi dengan struktur yang runtut"],
+["Menulis","menulis ringkasan dan tanggapan sederhana terhadap teks"],
+["Menulis","menggunakan ejaan, tanda baca, dan kalimat efektif dalam tulisan"]],
+5:[["Menyimak","menyimak teks eksplanasi dan berita lalu mencatat gagasan pentingnya"],
+["Membaca dan Memirsa","membaca teks berbagai genre serta menganalisis unsur dan pesannya"],
+["Berbicara dan Mempresentasikan","menyampaikan argumentasi sederhana dalam diskusi dan presentasi"],
+["Menulis","menulis teks eksplanasi dan laporan hasil pengamatan"],
+["Menulis","menulis cerpen dan puisi sederhana berdasarkan pengalaman/imajinasi"],
+["Menulis","menyunting tulisan sendiri dan teman dari segi ejaan, diksi, dan keruntutan"]],
+6:[["Menyimak","menyimak pidato dan teks yang lebih kompleks lalu menilai gagasannya"],
+["Membaca dan Memirsa","membaca kritis teks informasi dan sastra serta membandingkan isinya"],
+["Berbicara dan Mempresentasikan","mempresentasikan gagasan dan berpidato persuasif di depan kelas"],
+["Menulis","menulis teks argumentasi/eksposisi sederhana dengan alasan yang logis"],
+["Menulis","menulis laporan dan karya kreatif untuk dipublikasikan di kelas/sekolah"],
+["Menulis","menggunakan bahasa baku dan menyebutkan sumber informasi secara sederhana"]]}},
+
+"Matematika":{ket:"Mengembangkan penalaran, pemecahan masalah, komunikasi, dan koneksi matematis melalui bilangan, aljabar, pengukuran, geometri, serta analisis data dan peluang.",
+cp:{A:"Memahami bilangan cacah sampai 100 dan operasinya, pola sederhana, pengukuran panjang/berat/waktu, bangun datar dan ruang sederhana, serta menyajikan data dengan gambar.",
+B:"Memahami bilangan cacah sampai 10.000, pecahan sederhana, pola dan kalimat matematika, keliling dan luas, sudut dan bangun datar, serta data dalam tabel dan diagram batang.",
+C:"Memahami bilangan sampai 1.000.000 dan bilangan bulat, pecahan/desimal/persen dan rasio, aljabar sederhana, volume dan lingkaran, serta analisis data dan peluang."},
+kelas:{
+1:[["Bilangan","membilang, membaca, menulis, dan membandingkan bilangan sampai 100"],
+["Bilangan","melakukan penjumlahan dan pengurangan bilangan secara bertahap sampai 100"],
+["Aljabar","mengenal dan melanjutkan pola gambar dan pola bilangan sederhana"],
+["Pengukuran","membandingkan panjang dan berat benda serta mengenal waktu pagi, siang, sore, malam dan jam"],
+["Geometri","mengenal bangun datar dan bangun ruang sederhana serta posisi benda"],
+["Analisis Data dan Peluang","mengumpulkan dan menyajikan data sederhana dengan gambar (piktogram)"]],
+2:[["Bilangan","memahami nilai tempat dan operasi penjumlahan-pengurangan sampai 100"],
+["Bilangan","mengenal perkalian sebagai penjumlahan berulang dan pembagian sebagai pengurangan berulang"],
+["Bilangan","mengenal pecahan setengah dan seperempat dari benda/gambar"],
+["Pengukuran","mengukur panjang (cm, m), berat (kg), isi (liter), dan waktu (jam) dengan satuan baku"],
+["Geometri","mengidentifikasi sifat bangun datar dan ruang serta mengenal simetri lipat"],
+["Analisis Data dan Peluang","menyajikan data dalam tabel dan diagram gambar serta membacanya"]],
+3:[["Bilangan","memahami bilangan cacah sampai 1.000 dan operasi hitungnya"],
+["Bilangan","melakukan perkalian dan pembagian bilangan serta menyelesaikan soal cerita"],
+["Bilangan","mengenal pecahan sederhana dan letaknya pada garis bilangan"],
+["Pengukuran","mengukur panjang, berat, dan waktu serta menghitung keliling dan luas persegi/persegi panjang sederhana"],
+["Geometri","mengenal sudut, garis, dan sifat bangun datar"],
+["Analisis Data dan Peluang","menyajikan dan membaca data dalam tabel dan diagram batang"]],
+4:[["Bilangan","memahami bilangan cacah sampai 10.000, faktor, dan kelipatan"],
+["Bilangan","memahami pecahan senilai, desimal persepuluhan-perseratusan, dan persen pengenalan"],
+["Aljabar","mengenal pola bilangan dan kalimat matematika sederhana"],
+["Pengukuran","menghitung keliling dan luas segitiga dan segi empat serta volume dengan kubus satuan"],
+["Geometri","mengenal sudut, garis sejajar dan tegak lurus, serta simetri bangun datar"],
+["Analisis Data dan Peluang","membaca diagram batang dan mengenal kejadian yang mungkin/tidak mungkin"]],
+5:[["Bilangan","memahami bilangan cacah sampai 1.000.000, operasi campuran, KPK, dan FPB"],
+["Bilangan","melakukan operasi pecahan, desimal, dan persen serta mengenal rasio"],
+["Aljabar","menyelesaikan pola dan persamaan sederhana"],
+["Pengukuran","menghitung volume kubus dan balok serta mengenal kecepatan dan debit pengenalan"],
+["Geometri","mengenal bangun ruang, jaring-jaring, dan koordinat pada bidang"],
+["Analisis Data dan Peluang","menentukan mean, median, modus, dan peluang sederhana"]],
+6:[["Bilangan","memahami bilangan bulat termasuk bilangan negatif dan operasinya"],
+["Bilangan","menyelesaikan masalah pecahan, desimal, persen, rasio, proporsi, dan skala"],
+["Aljabar","menggunakan ekspresi dan persamaan linear sederhana untuk memecahkan masalah"],
+["Geometri","menghitung keliling dan luas lingkaran serta volume bangun ruang"],
+["Pengukuran","melakukan konversi satuan dan menyelesaikan masalah kecepatan"],
+["Analisis Data dan Peluang","menyajikan, menafsirkan data, dan menentukan peluang suatu kejadian"]]}},
+
+"IPAS":{ket:"Memadukan ilmu pengetahuan alam dan sosial: memahami fenomena alam dan kehidupan sosial serta berlatih keterampilan proses (mengamati, mempertanyakan, menyelidiki, mengomunikasikan).",
+cp:{A:"(Terintegrasi) Mengenal tubuh dan pancaindra, benda dan lingkungan sekitar, cuaca, keluarga dan teman, serta menjaga kebersihan dan kelestarian lingkungan.",
+B:"Memahami makhluk hidup dan lingkungannya, wujud zat dan energi, gaya dan gerak, bentang alam, serta kegiatan ekonomi dan keragaman budaya di lingkungan sekitar.",
+C:"Memahami sistem organ tubuh, ekosistem, zat dan perubahannya, bumi dan antariksa, sejarah dan kehidupan sosial, serta melakukan penyelidikan sederhana."},
+kelas:{
+1:[["Pemahaman IPAS","mengenal anggota tubuh dan pancaindra serta cara merawatnya"],
+["Keterampilan Proses","mengamati benda-benda di sekitar dan menyebutkan sifat sederhananya"],
+["Pemahaman IPAS","mengenal cuaca dan menyesuaikan pakaian serta kegiatan dengannya"],
+["Pemahaman IPAS","mengenal anggota keluarga dan peran masing-masing"],
+["Pemahaman IPAS","menjaga kebersihan diri, kelas, dan lingkungan sekolah"],
+["Keterampilan Proses","membedakan makhluk hidup dan benda tak hidup melalui pengamatan"]],
+2:[["Pemahaman IPAS","mengamati pertumbuhan tanaman dan hewan secara sederhana"],
+["Pemahaman IPAS","mengenal benda padat, cair, dan gas di sekitar serta perubahan wujud sederhana"],
+["Pemahaman IPAS","mengenal matahari dan air sebagai sumber kehidupan dan energi"],
+["Pemahaman IPAS","mengenal lingkungan rumah dan sekolah serta membuat denah sederhana"],
+["Pemahaman IPAS","menghargai keragaman teman dan bekerja sama dalam kelompok"],
+["Pemahaman IPAS","menghemat air dan listrik serta memilah sampah"]],
+3:[["Pemahaman IPAS","menjelaskan siklus hidup makhluk hidup dan kebutuhannya"],
+["Pemahaman IPAS","memahami wujud zat dan perubahannya dalam kehidupan sehari-hari"],
+["Pemahaman IPAS","mengenal energi dan perubahannya (panas, bunyi, cahaya)"],
+["Pemahaman IPAS","mengenal bentang alam dan pengaruh cuaca bagi kehidupan"],
+["Pemahaman IPAS","mengenal kegiatan ekonomi dan jenis pekerjaan di lingkungan sekitar"],
+["Keterampilan Proses","melakukan pengamatan sederhana, mencatat hasil, dan menyampaikannya"]],
+4:[["Pemahaman IPAS","menjelaskan bagian tumbuhan dan proses fotosintesis secara sederhana"],
+["Pemahaman IPAS","memahami gaya, gerak, dan magnet serta manfaatnya"],
+["Pemahaman IPAS","mengenal energi listrik, rangkaian sederhana, dan cara menghemat energi"],
+["Pemahaman IPAS","menjelaskan rantai makanan dan pengaruh perubahan lingkungan"],
+["Pemahaman IPAS","mengenal keragaman budaya dan kearifan lokal daerahnya"],
+["Pemahaman IPAS","menjelaskan kegiatan ekonomi dan pemanfaatan sumber daya alam secara bijak"]],
+5:[["Pemahaman IPAS","menjelaskan sistem organ tubuh manusia dan cara menjaga kesehatannya"],
+["Pemahaman IPAS","memahami ekosistem, rantai dan jaring-jaring makanan, serta keseimbangannya"],
+["Pemahaman IPAS","memahami zat, campuran, dan perubahannya"],
+["Pemahaman IPAS","menjelaskan rotasi dan revolusi bumi serta pengaruhnya bagi kehidupan"],
+["Pemahaman IPAS","mengenal sejarah perjuangan bangsa dan nilai kepahlawanan"],
+["Keterampilan Proses","merencanakan dan melakukan penyelidikan sederhana lalu melaporkan hasilnya"]],
+6:[["Pemahaman IPAS","menjelaskan perkembangbiakan dan perkembangan makhluk hidup"],
+["Pemahaman IPAS","memahami listrik dan magnet serta penerapannya dalam teknologi"],
+["Pemahaman IPAS","menjelaskan perubahan permukaan bumi, bencana alam, dan mitigasinya"],
+["Pemahaman IPAS","memahami globalisasi dan interaksi sosial budaya masyarakat"],
+["Pemahaman IPAS","menjelaskan pemerintahan dan peran warga negara dalam masyarakat"],
+["Keterampilan Proses","melakukan proyek penyelidikan masalah lingkungan sekolah dan mempresentasikan solusinya"]]}},
+
+"Seni Budaya":{ket:"Mengembangkan kemampuan mengalami, menciptakan, merefleksikan, serta berpikir dan bekerja artistik melalui seni rupa, musik, tari, dan teater.",
+cp:{A:"Mengamati karya seni, mengenal unsur seni sederhana (warna, bunyi, gerak), membuat karya sederhana, dan menampilkannya dengan percaya diri.",
+B:"Mengapresiasi seni daerah, menciptakan karya rupa/musik/tari/drama sederhana dengan teknik dasar, dan merefleksikan proses berkarya.",
+C:"Merancang dan menciptakan karya seni secara mandiri/berkelompok, menampilkannya, mengevaluasi karya, dan mengenal pelestarian budaya."},
+kelas:{
+1:[["Mengalami","mengamati karya seni rupa, musik, dan tari sederhana"],
+["Mengalami","mengenal warna, garis, bentuk, bunyi, dan gerak dasar"],
+["Menciptakan","membuat gambar dan kolase sederhana dari bahan di sekitar"],
+["Menciptakan","menyanyi dan bergerak mengikuti irama lagu anak"],
+["Merefleksikan","menampilkan karya sendiri dengan percaya diri"],
+["Berpikir dan Bekerja Artistik","menghargai karya teman dengan sikap santun"]],
+2:[["Mengalami","mengenal unsur seni: warna, ritme, dan gerak"],
+["Menciptakan","membuat karya dua dan tiga dimensi sederhana"],
+["Menciptakan","menyanyikan lagu anak dengan nada dan ritme yang tepat"],
+["Menciptakan","melakukan gerak tari sederhana mengikuti musik"],
+["Merefleksikan","bercerita tentang karya yang dibuatnya"],
+["Berpikir dan Bekerja Artistik","bekerja sama dalam berkarya kelompok"]],
+3:[["Mengalami","mengamati dan mengapresiasi kesenian daerah setempat"],
+["Menciptakan","menggunakan teknik menggambar, mewarnai, dan mencetak sederhana"],
+["Menciptakan","memainkan alat musik ritmis sederhana"],
+["Menciptakan","melakukan gerak dasar tari daerah"],
+["Menciptakan","menciptakan karya bertema lingkungan sekitar"],
+["Merefleksikan","merefleksikan proses dan hasil karya sendiri"]],
+4:[["Mengalami","menganalisis unsur dan prinsip seni secara sederhana"],
+["Menciptakan","membuat karya seni rupa dengan teknik campuran"],
+["Menciptakan","bermain musik ansambel ritmis/melodis sederhana"],
+["Menciptakan","menampilkan tari daerah/kreasi dengan pola lantai sederhana"],
+["Menciptakan","memerankan drama pendek dengan dialog dan ekspresi"],
+["Merefleksikan","mengikuti pameran/pertunjukan seni kelas dan memberi tanggapan santun"]],
+5:[["Mengalami","mengapresiasi karya seni Nusantara dari berbagai daerah"],
+["Menciptakan","menciptakan karya rupa/musik/tari/teater bertema tertentu"],
+["Berpikir dan Bekerja Artistik","mengolah ide dan memilih media untuk berkarya"],
+["Menciptakan","berkolaborasi dalam pertunjukan seni kelompok"],
+["Merefleksikan","memberi kritik karya secara santun dan membangun"],
+["Berpikir dan Bekerja Artistik","mendokumentasikan karya dalam portofolio seni"]],
+6:[["Menciptakan","merancang karya/proyek seni secara mandiri atau berkelompok"],
+["Berpikir dan Bekerja Artistik","menggabungkan unsur seni dengan teknologi sederhana"],
+["Menciptakan","menampilkan karya seni di depan warga sekolah"],
+["Merefleksikan","mengevaluasi karya sendiri dan kelompok untuk perbaikan"],
+["Mengalami","mengenal profesi seni dan pentingnya melestarikan budaya"],
+["Berpikir dan Bekerja Artistik","menyusun portofolio dan refleksi perjalanan berkarya"]]}},
+
+"PJOK":{ket:"Mengembangkan keterampilan gerak, pengetahuan gerak, pemanfaatan gerak untuk kesehatan dan kebugaran, serta karakter sportif dan kerja sama.",
+cp:{A:"Melakukan gerak dasar lokomotor, nonlokomotor, dan manipulatif, bermain dengan aturan sederhana, serta menjaga kebersihan dan kesehatan diri.",
+B:"Melakukan keterampilan gerak spesifik dan permainan sederhana, aktivitas senam dan ritmik, serta menerapkan pola hidup bersih dan sehat.",
+C:"Menguasai teknik dan taktik permainan, merancang latihan kebugaran sederhana, menerapkan pola hidup aktif dan sehat, serta menunjukkan kepemimpinan dan sportivitas."},
+kelas:{
+1:[["Keterampilan Gerak","melakukan gerak dasar lokomotor, nonlokomotor, dan manipulatif"],
+["Keterampilan Gerak","menjaga keseimbangan dan koordinasi gerak tubuh"],
+["Pemanfaatan Gerak","bermain permainan sederhana dengan mematuhi aturan"],
+["Pengetahuan Gerak","menjaga kebersihan dan kesehatan diri"],
+["Pengetahuan Gerak","mengenal makanan sehat dan pentingnya istirahat"],
+["Pengembangan Karakter","menunjukkan sportivitas dan kerja sama saat bermain"]],
+2:[["Keterampilan Gerak","melakukan variasi dan kombinasi gerak dasar"],
+["Keterampilan Gerak","melakukan lempar, tangkap, dan tendang dengan benar"],
+["Keterampilan Gerak","melakukan senam lantai dan gerak berirama sederhana"],
+["Pemanfaatan Gerak","mengenal permainan bola kecil dan bola besar"],
+["Pengetahuan Gerak","menerapkan pola hidup bersih dan sehat"],
+["Pengetahuan Gerak","menjaga keselamatan diri saat beraktivitas fisik"]],
+3:[["Keterampilan Gerak","melakukan gerak atletik sederhana: lari, lompat, lempar"],
+["Keterampilan Gerak","mengenal permainan invasi dan permainan net sederhana"],
+["Keterampilan Gerak","melakukan senam dan aktivitas ritmik dengan irama"],
+["Pemanfaatan Gerak","mengenal kebugaran jasmani dan latihan sederhana"],
+["Pengetahuan Gerak","memahami gizi seimbang dan kesehatan tubuh"],
+["Pengembangan Karakter","menunjukkan tanggung jawab dan fair play dalam permainan"]],
+4:[["Keterampilan Gerak","melakukan teknik dasar lari, lompat, dan lempar"],
+["Keterampilan Gerak","bermain sepak bola mini, kasti, dan voli mini dengan aturan"],
+["Keterampilan Gerak","mengenal gerak dasar bela diri"],
+["Pengetahuan Gerak","mengenal keselamatan di air dan dasar aktivitas air (bila fasilitas tersedia)"],
+["Pemanfaatan Gerak","mengukur kebugaran jasmani sederhana"],
+["Pengetahuan Gerak","mencegah cedera dengan pemanasan dan pendinginan"]],
+5:[["Keterampilan Gerak","menerapkan strategi sederhana dalam permainan tim"],
+["Keterampilan Gerak","melakukan atletik dan senam lantai dengan teknik yang benar"],
+["Pemanfaatan Gerak","melakukan aktivitas fisik di luar kelas dengan aman"],
+["Pemanfaatan Gerak","melakukan latihan kebugaran jasmani sederhana secara teratur"],
+["Pengetahuan Gerak","menjaga kesehatan diri dan menyikapi masa pubertas secara santun"],
+["Pengembangan Karakter","menunjukkan kepemimpinan dan kerja sama dalam tim"]],
+6:[["Keterampilan Gerak","menguasai teknik dan taktik permainan pilihan"],
+["Pemanfaatan Gerak","merancang program latihan kebugaran sederhana untuk diri sendiri"],
+["Keterampilan Gerak","menciptakan aktivitas gerak berirama secara berkelompok"],
+["Pengetahuan Gerak","menerapkan pola hidup aktif dan gizi seimbang"],
+["Pengetahuan Gerak","melakukan pertolongan pertama sederhana pada cedera ringan"],
+["Pengembangan Karakter","menunjukkan sportivitas, kepemimpinan, dan evaluasi diri"]]}},
+
+"Bahasa Inggris":{ket:"Mengembangkan kemampuan menyimak-berbicara, membaca-memirsa, dan menulis-mempresentasikan dalam Bahasa Inggris sederhana (muatan lokal/pilihan di SD).",
+cp:{A:"Mengenal kosakata dan ungkapan sangat sederhana tentang diri dan lingkungan, menyimak instruksi dan lagu, serta membaca kata bergambar.",
+B:"Memahami dan menggunakan ungkapan sederhana dalam percakapan, membaca teks sangat pendek, dan menulis kalimat sederhana.",
+C:"Memahami teks lisan dan tulisan pendek, berdiskusi dan mempresentasikan, serta menulis teks pendek secara terbimbing/mandiri."},
+kelas:{
+1:[["Menyimak-Berbicara","menyapa, berpamitan, dan memperkenalkan diri secara sederhana"],
+["Menyimak-Berbicara","menyebutkan warna, angka, dan benda-benda di kelas"],
+["Menyimak-Berbicara","menyanyikan lagu anak berbahasa Inggris sambil bergerak"],
+["Menyimak-Berbicara","memahami instruksi kelas yang sangat sederhana"],
+["Membaca-Memirsa","mengenal huruf dan bunyi dalam Bahasa Inggris"],
+["Menyimak-Berbicara","menyebutkan anggota keluarga"]],
+2:[["Menyimak-Berbicara","melakukan percakapan pendek tentang kebutuhan sehari-hari"],
+["Menyimak-Berbicara","menyebutkan hewan, makanan, dan nama hari"],
+["Membaca-Memirsa","membaca kata dan frasa bergambar"],
+["Menulis-Mempresentasikan","menulis kata sederhana dengan ejaan yang benar"],
+["Menyimak-Berbicara","bertanya dan menjawab pertanyaan sederhana"],
+["Membaca-Memirsa","memahami cerita pendek bergambar yang dibacakan"]],
+3:[["Menyimak-Berbicara","menyimak cerita pendek dan menjawab pertanyaan sederhana"],
+["Membaca-Memirsa","membaca teks sangat pendek dan menemukan informasi tersurat"],
+["Menyimak-Berbicara","berbicara tentang rutinitas sehari-hari"],
+["Menulis-Mempresentasikan","menulis kalimat sederhana tentang diri dan keluarga"],
+["Menyimak-Berbicara","menggunakan kosakata lingkungan sekolah"],
+["Menulis-Mempresentasikan","mempresentasikan benda favorit secara sederhana"]],
+4:[["Menyimak-Berbicara","menyimak dialog dan informasi sederhana"],
+["Membaca-Memirsa","membaca teks pendek dan menemukan informasi penting"],
+["Menyimak-Berbicara","bercerita tentang pengalaman secara sederhana"],
+["Menulis-Mempresentasikan","menulis paragraf pendek dengan bimbingan guru"],
+["Menulis-Mempresentasikan","menggunakan tata bahasa dasar (to be, have, present tense) secara sederhana"],
+["Menulis-Mempresentasikan","mempresentasikan hasil kerja kelompok"]],
+5:[["Menyimak-Berbicara","menyimak dan merespons teks lisan sederhana"],
+["Membaca-Memirsa","membaca teks narasi dan deskripsi pendek"],
+["Menyimak-Berbicara","menyampaikan pendapat sederhana dalam diskusi"],
+["Menulis-Mempresentasikan","menulis teks deskriptif dan prosedur pendek"],
+["Membaca-Memirsa","menggunakan kosakata yang lebih luas termasuk kosakata pelajaran"],
+["Menulis-Mempresentasikan","melakukan proyek dan presentasi sederhana"]],
+6:[["Menyimak-Berbicara","menyimak presentasi dan berita anak berbahasa Inggris"],
+["Membaca-Memirsa","membaca teks pendek dan menyimpulkan isinya"],
+["Menyimak-Berbicara","berdiskusi dan mempresentasikan gagasan"],
+["Menulis-Mempresentasikan","menulis teks pendek secara mandiri"],
+["Membaca-Memirsa","menggunakan kamus dan sumber belajar Bahasa Inggris"],
+["Menulis-Mempresentasikan","menyiapkan diri melanjutkan Bahasa Inggris di SMP"]]}},
+
+"Koding dan Kecerdasan Artifisial":{ket:"Mengembangkan berpikir komputasional, literasi digital, serta pemahaman dan etika penggunaan kecerdasan artifisial (mata pelajaran pilihan mulai kelas 5 SD).",
+cp:{A:"(Terintegrasi) Mengenal pola dan urutan, mengikuti instruksi langkah demi langkah, dan menggunakan perangkat digital secara aman dengan pendampingan.",
+B:"(Terintegrasi) Memahami algoritma sederhana, pengenalan koding blok dan data, serta etika dan keamanan digital.",
+C:"Merancang algoritma dan program blok sederhana, mengolah data, memahami cara kerja dan etika KA, serta membuat proyek digital."},
+kelas:{
+1:[["Berpikir Komputasional","mengenal pola dan urutan dalam gambar dan kegiatan"],
+["Berpikir Komputasional","mengikuti instruksi langkah demi langkah dengan tertib"],
+["Berpikir Komputasional","mengelompokkan benda berdasarkan ciri yang sama"],
+["Literasi Digital","menggunakan perangkat digital dengan pendampingan dan aman"],
+["Etika KA dan Digital","membedakan informasi yang benar dan tidak benar secara sederhana"],
+["Berpikir Komputasional","bekerja sama memecahkan masalah sederhana"]],
+2:[["Berpikir Komputasional","melanjutkan pola bilangan dan pola gambar"],
+["Berpikir Komputasional","menyusun urutan langkah (algoritma) kegiatan sehari-hari"],
+["Berpikir Komputasional","menggunakan simbol dan panah untuk menunjukkan arah/urutan"],
+["Etika KA dan Digital","bersikap aman dan sopan di dunia digital"],
+["Data","menyajikan data sederhana dalam gambar dan tabel"],
+["Berpikir Komputasional","menyelesaikan permainan logika sederhana"]],
+3:[["Berpikir Komputasional","membuat algoritma dan diagram alir sederhana"],
+["Koding","mengenal koding blok melalui aktivitas unplugged/bermain"],
+["Data","mengelompokkan dan membaca data sederhana"],
+["Etika KA dan Digital","menjaga kata sandi dan privasi serta aman berinternet"],
+["Kecerdasan Artifisial","mengenal contoh KA di sekitar (mis. asisten suara, rekomendasi video)"],
+["Berpikir Komputasional","menyelesaikan proyek pemecahan masalah sederhana"]],
+4:[["Koding","membuat program blok dengan urutan dan perulangan sederhana"],
+["Koding","mengenal variabel dalam program sederhana"],
+["Data","mengolah dan memvisualisasikan data sederhana"],
+["Etika KA dan Digital","menghargai hak cipta dan bersikap etis di dunia digital"],
+["Kecerdasan Artifisial","menjelaskan secara sederhana bahwa KA belajar dari data dan pola"],
+["Koding","membuat karya digital sederhana"]],
+5:[["Berpikir Komputasional","menerapkan dekomposisi, pengenalan pola, dan abstraksi"],
+["Koding","membuat program blok dengan kondisi, perulangan, dan variabel"],
+["Data","mengolah data dalam tabel dan menyajikannya dalam visualisasi"],
+["Kecerdasan Artifisial","memahami pelatihan data, kemungkinan bias, dan etika penggunaan KA"],
+["Etika KA dan Digital","menjaga keamanan digital dan data pribadi"],
+["Koding","membuat proyek aplikasi/game sederhana"]],
+6:[["Koding","merancang program sederhana untuk memecahkan masalah"],
+["Koding","menggunakan kejadian (event) dan fungsi dalam program blok"],
+["Data","menggunakan data untuk mengambil keputusan sederhana"],
+["Kecerdasan Artifisial","memahami manfaat dan risiko KA generatif serta memverifikasi hasilnya"],
+["Etika KA dan Digital","mengelola jejak digital dan privasi dengan bijak"],
+["Koding","membuat dan mempresentasikan proyek digital kolaboratif"]]}}
+};
+function tpList(mapel,kelas){return (TP[mapel]&&TP[mapel].kelas[kelas])||[]}
+function tpRows(mapel,kelas){
+ return [["No","Kelas","Fase","Mata Pelajaran","Elemen","Tujuan Pembelajaran (peserta didik mampu…)"]]
+  .concat(tpList(mapel,kelas).map(function(t,i){return [i+1,"Kelas "+kelas,tpFase(kelas),mapel,t[0],t[1]]}));
+}
+function dlTujuanExcel(){
+ downloadExcel([{name:"TP Kelas "+state.tpKelas,rows:tpRows(state.tpMapel,state.tpKelas)}],
+  "Tujuan-Pembelajaran-Kelas-"+state.tpKelas+"-"+state.tpMapel.replace(/[^A-Za-z0-9]+/g,"-")+"-"+stamp()+".xlsx");
+}
+function dlTujuanWord(){
+ var rows=tpRows(state.tpMapel,state.tpKelas);
+ downloadWord("Tujuan Pembelajaran "+state.tpMapel+" Kelas "+state.tpKelas+" (Fase "+tpFase(state.tpKelas)+")",
+  [{h:state.tpMapel+" — Kelas "+state.tpKelas+" (Fase "+tpFase(state.tpKelas)+", Kurikulum Merdeka)",
+    p:[TP[state.tpMapel].ket,"Capaian Pembelajaran Fase "+tpFase(state.tpKelas)+": "+TP[state.tpMapel].cp[tpFase(state.tpKelas)],tpStatus(state.tpMapel,state.tpKelas)],
+    table:rows}],
+  "Tujuan-Pembelajaran-Kelas-"+state.tpKelas+"-"+state.tpMapel.replace(/[^A-Za-z0-9]+/g,"-")+"-"+stamp()+".doc");
+}
+function dlTujuanSemuaExcel(){
+ var sheets=TP_ORDER.map(function(m){
+  var rows=[["Kelas","Fase","Elemen","Tujuan Pembelajaran (peserta didik mampu…)","Keterangan"]];
+  for(var k=1;k<=6;k++)tpList(m,k).forEach(function(t){rows.push(["Kelas "+k,tpFase(k),t[0],t[1],tpStatus(m,k)])});
+  return {name:m.slice(0,31),rows:rows};
+ });
+ downloadExcel(sheets,"Tujuan-Pembelajaran-Kelas-1-6-Semua-Mapel-Kurikulum-Merdeka-"+stamp()+".xlsx");
+}
+
+/* login */
+document.getElementById("rombel").innerHTML=KELAS.map(function(k){return "<option"+(k===state.rombel?" selected":"")+">"+k+"</option>"}).join("");
+document.querySelectorAll(".role").forEach(function(b){b.onclick=function(){
+ document.querySelectorAll(".role").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");
+ state.role=b.dataset.role;
+ document.getElementById("rombelWrap").style.display=(state.role==="Guru Kelas"||state.role==="Guru Mapel")?"":"none";
+ document.getElementById("mapelWrap").style.display=state.role==="Guru Mapel"?"":"none";
+}});
+document.getElementById("logoutBtn").onclick=function(){document.getElementById("app").style.display="none";document.getElementById("login").style.display="grid"};
+var side=document.getElementById("side"),scrim=document.getElementById("scrim");
+document.getElementById("menuBtn").onclick=function(){side.classList.add("open");scrim.classList.add("open")};
+scrim.onclick=function(){side.classList.remove("open");scrim.classList.remove("open")};
+function buildNav(){
+ side.innerHTML=MENUS.map(function(g){return "<h4>"+g.g+"</h4>"+g.items.map(function(it){
+  return '<button data-v="'+it[0]+'" class="'+(state.view===it[0]?"on":"")+'"><span>'+it[1]+'</span>'+it[2]+'</button>'}).join("")}).join("")
+  +'<div class="note" style="margin:16px 4px">Data tersimpan ke Google Drive bersama (atau perangkat ini pada mode lokal).</div>';
+ side.querySelectorAll("button[data-v]").forEach(function(b){b.onclick=function(){go(b.dataset.v);side.classList.remove("open");scrim.classList.remove("open")}});
+}
+function go(v){state.view=v;buildNav();VIEWS[v]();
+ var item=DL_LIST.find(function(x){return x[0]===v});
+ if(item&&v!=="siswa"&&v!=="nilai"&&v!=="tujuan"){
+  var bar=document.createElement("div");bar.className="card dlbar";
+  bar.innerHTML='<span class="mut">Simpan data ini sebagai berkas <b>'+item[2]+'</b> ('+item[3].toLowerCase()+').</span>'
+   +'<button class="btn small '+(item[2]==="Word"?"word":"excel")+'" onclick="dlDataset(\''+v+'\')">⬇️ Unduh '+item[2]+'</button>'
+   +'<button class="btn ghost" onclick="go(\'unduh\')">Semua Unduhan</button>';
+  document.getElementById("main").appendChild(bar);
+ }
+ window.scrollTo(0,0)}
+function head(t,lead){return '<h2 class="page">'+t+'</h2><p class="lead">'+lead+'</p>'}
+function scopeLead(){return fullAccess()?"Menampilkan semua kelas (akses "+state.role+").":"Menampilkan kelas "+state.rombel+" saja, sesuai akses "+state.role+"."}
+
+var VIEWS={
+dashboard:function(){
+ var ms=mySiswa(),hadir=ms.filter(function(s){return s.absen==="H"}).length;
+ var rem=ms.filter(function(s){return avg(s)>0&&avg(s)<state.kkm}).length;
+ var bernilai=ms.filter(function(s){return avg(s)>0});
+ var rata=bernilai.length?Math.round(bernilai.reduce(function(a,s){return a+avg(s)},0)/bernilai.length):0;
+ var mapels=["Matematika","Bahasa Indonesia","IPAS","Bahasa Inggris"];
+ document.getElementById("main").innerHTML=head("Dashboard","Selamat datang, "+esc(state.role)+". "+scopeLead())
+ +'<div class="grid g4">'
+ +'<div class="card stat"><div class="n">'+ms.length+'</div><div class="l">Siswa '+(fullAccess()?"semua kelas":"kelas "+state.rombel)+'</div></div>'
+ +'<div class="card stat"><div class="n">'+hadir+'</div><div class="l">Hadir hari ini</div></div>'
+ +'<div class="card stat"><div class="n">'+rata+'</div><div class="l">Rata-rata nilai</div></div>'
+ +'<div class="card stat"><div class="n">'+rem+'</div><div class="l">Perlu remedial (di bawah KKM '+state.kkm+')</div></div></div>'
+ +'<div class="grid g2" style="margin-top:14px">'
+ +'<div class="card"><h3>Rata-rata nilai per mata pelajaran</h3>'+mapels.map(function(m){
+   var a=avgMapel(ms,m);
+   return '<div class="bar-row"><span>'+m+'</span><span class="bar"><i class="'+(a>0&&a<state.kkm?"low":"")+'" style="width:'+a+'%"></i></span><b>'+(a||"—")+'</b></div>'}).join("")
+   +'<p class="mut">KKM saat ini '+state.kkm+'. Ubah di menu Pengaturan KKM.</p></div>'
+ +'<div class="card"><h3>Agenda terdekat</h3><ul class="clean">'+agenda.map(function(a){return "<li><b>"+a.judul+"</b><br><span class='mut'>"+a.tgl+" • "+a.ket+"</span></li>"}).join("")+"</ul></div>"
+ +'<div class="card"><h3>Pengumuman</h3><ul class="clean">'+pengumuman.map(function(p){return "<li><b>"+p.judul+"</b><br><span class='mut'>"+p.isi+"</span></li>"}).join("")+"</ul></div>"
+ +'<div class="card"><h3>Akses cepat</h3><div style="display:flex;gap:8px;flex-wrap:wrap">'
+ +[["absen","✅ Absen hari ini"],["jurnal","📓 Isi jurnal"],["tujuan","🎯 Tujuan pembelajaran"],["nilai","📊 Lihat nilai"],["cepat","⚡ Catatan cepat"]].map(function(x){return '<button class="btn ghost" onclick="go(\''+x[0]+'\')">'+x[1]+"</button>"}).join("")
+ +"</div><p class='mut' style='margin-top:12px'>Semua menu di samping bisa dibuka dan dicoba.</p></div></div>";
+},
+siswa:function(){
+ var kelasAwal=fullAccess()?state.rombel:state.rombel;
+ document.getElementById("main").innerHTML=head("Data Siswa",scopeLead()+" File data siswa hanya memuat data siswa saja, tanpa nilai — data nilai berada di file terpisah pada menu Nilai & Analisis.")
+ +'<div class="card" style="margin-bottom:14px"><h3>⬆️ Import Data Siswa per Kelas</h3>'
+ +'<div class="steps"><div class="step"><b>1. Pilih kelas</b>Satu berkas untuk satu kelas, dari 1A sampai 6D.</div>'
+ +'<div class="step"><b>2. Unduh format Excel</b>Format siap isi untuk kelas yang dipilih.</div>'
+ +'<div class="step"><b>3. Isi data siswa</b>Nama, NISN, orang tua, kontak, alamat. Tanpa nilai.</div>'
+ +'<div class="step"><b>4. Import berkasnya</b>Pilih berkas .xlsx, .xls, atau .csv yang sudah diisi.</div></div>'
+ +'<div class="grid g3"><div><label class="f" for="impKelas">Kelas tujuan import</label>'
+ +'<select id="impKelas"'+(fullAccess()?"":" disabled")+'>'+KELAS.map(function(k){return "<option"+(k===kelasAwal?" selected":"")+">"+k+"</option>"}).join("")+'</select>'
+ +(fullAccess()?"":'<p class="mut" style="margin:6px 2px 0">Guru hanya mengimpor kelas yang diampu.</p>')+'</div>'
+ +'<div><label class="f">Format kosong</label><button class="btn small excel" id="tplBtn" style="width:100%">⬇️ Unduh Format Excel</button></div>'
+ +'<div><label class="f">Berkas yang sudah diisi</label><button class="btn small" id="impBtn" style="width:100%">⬆️ Import Excel</button>'
+ +'<input type="file" id="impFile" accept=".xlsx,.xls,.csv" style="display:none"></div></div>'
+ +'<div class="result '+(state.importMsg?(state.importErr?"err":"ok"):"")+'" id="impResult">'+esc(state.importMsg)+'</div>'
+ +'<div class="dlbar"><span class="mut">Unduh file data siswa (hanya data siswa, tanpa nilai):</span>'
+ +'<button class="btn small excel" id="dlKelasBtn">⬇️ Excel Kelas Terpilih</button>'
+ +(fullAccess()?'<button class="btn small excel" onclick="dlDataset(\'siswa\')">⬇️ Excel Semua Kelas</button>':"")
+ +'<button class="btn ghost" onclick="go(\'unduh\')">Semua Unduhan</button></div></div>'
+ +'<div class="toolbar"><input type="text" id="q" placeholder="Cari nama siswa…">'
+ +(fullAccess()?'<select id="fk"><option value="">Semua kelas</option>'+KELAS.map(function(k){return "<option>"+k+"</option>"}).join("")+"</select>":"")
+ +'<button class="btn small" onclick="toast(\'Untuk menambah banyak siswa sekaligus, gunakan Import Excel di atas.\')">+ Tambah Siswa</button></div>'
+ +'<div class="card tblwrap"><table><thead><tr><th>Nama</th><th>Kelas</th><th>NISN</th><th>L/P</th><th>Tanggal Lahir</th><th>Orang Tua / WA</th><th>Alamat</th></tr></thead><tbody id="tb"></tbody></table></div>';
+ function render(){
+  var q=(document.getElementById("q").value||"").toLowerCase();
+  var fk=fullAccess()?document.getElementById("fk").value:"";
+  var rows=mySiswa().filter(function(s){return s.nama.toLowerCase().indexOf(q)>-1&&(!fk||s.kelas===fk)});
+  document.getElementById("tb").innerHTML=rows.map(function(s){
+   return "<tr><td><b>"+esc(s.nama)+"</b></td><td>"+s.kelas+"</td><td>"+esc(s.nisn)+"</td><td>"+s.jk+"</td><td>"+esc(s.tglLahir||"—")+"</td><td>"+esc(s.ortu||"—")+(s.wa?"<br><span class='mut'>"+esc(s.wa)+"</span>":"")+"</td><td>"+esc(s.alamat||"—")+"</td></tr>"}).join("")
+   ||'<tr><td colspan="7" class="mut">Tidak ada siswa yang cocok.</td></tr>';
+ }
+ document.getElementById("q").oninput=render;if(fullAccess())document.getElementById("fk").onchange=render;render();
+ var impKelas=document.getElementById("impKelas");
+ document.getElementById("tplBtn").onclick=function(){templateSiswa(impKelas.value)};
+ document.getElementById("dlKelasBtn").onclick=function(){dlSiswaKelas(impKelas.value)};
+ var impFile=document.getElementById("impFile");
+ document.getElementById("impBtn").onclick=function(){impFile.click()};
+ impFile.onchange=function(){
+  if(!impFile.files.length)return;
+  toast("Membaca berkas "+impFile.files[0].name+"…");
+  importSiswaFile(impFile.files[0],impKelas.value,function(res){
+   if(res.err){state.importMsg=res.err;state.importErr=true}
+   else{
+    var rincian=Object.keys(res.perKelas).sort().map(function(k){return res.perKelas[k]+" siswa ke kelas "+k}).join(", ");
+    state.importMsg="Import selesai: "+res.added+" siswa ditambahkan"+(rincian?" ("+rincian+")":"")+"."
+     +(res.skipDobel?" "+res.skipDobel+" baris dilewati karena sudah ada (NISN/nama sama).":"")
+     +(res.skipContoh?" "+res.skipContoh+" baris contoh dilewati.":"")
+     +(res.skipLain?" "+res.skipLain+" baris dilewati karena di luar kelas akses Anda.":"")
+     +(res.added===0?" Periksa lagi isi berkasnya, pastikan kolom Nama Siswa terisi.":" Nilai siswa diisi terpisah lewat file nilai di menu Nilai & Analisis.");
+    state.importErr=res.added===0;
+   }
+   go("siswa");
+   toast(state.importErr?"Import belum berhasil, lihat keterangan di atas":"Import berhasil");
+  });
+ };
+},
+absen:function(){
+ var ms=mySiswa();
+ document.getElementById("main").innerHTML=head("Absen Kelas","Ketuk H (hadir), S (sakit), I (izin), atau A (alpa) untuk tiap siswa. "+scopeLead())
+ +'<div class="grid g4" id="sum"></div><div class="card tblwrap" style="margin-top:14px"><table><thead><tr><th>Siswa</th><th>Kelas</th><th>Kehadiran hari ini</th></tr></thead><tbody>'
+ +ms.map(function(s){return "<tr><td><b>"+esc(s.nama)+"</b></td><td>"+s.kelas+'</td><td><div class="absen-btns" data-id="'+s.id+'">'
+  +["H","S","I","A"].map(function(v){return '<button data-v="'+v+'" class="'+(s.absen===v?"on":"")+'">'+v+"</button>"}).join("")+"</div></td></tr>"}).join("")
+ +'</tbody></table></div><button class="btn" style="width:auto" onclick="toast(\'Absensi tersimpan\')">Simpan Absensi</button>';
+ function sum(){var c={H:0,S:0,I:0,A:0};ms.forEach(function(s){c[s.absen]++});
+  document.getElementById("sum").innerHTML=[["Hadir",c.H],["Sakit",c.S],["Izin",c.I],["Alpa",c.A]].map(function(x){
+   return '<div class="card stat"><div class="n">'+x[1]+'</div><div class="l">'+x[0]+"</div></div>"}).join("")}
+ sum();
+ document.querySelectorAll(".absen-btns").forEach(function(g){g.querySelectorAll("button").forEach(function(b){b.onclick=function(){
+  var s=siswa.find(function(x){return x.id==g.dataset.id});s.absen=b.dataset.v;
+  g.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b)});sum()}})});
+},
+jurnal:function(){
+ document.getElementById("main").innerHTML=head("Jurnal Kelas","Catatan pembelajaran setiap pertemuan. "+scopeLead())
+ +'<div class="card"><h3>Tulis jurnal baru</h3><div class="grid g2"><div><label class="f">Mata pelajaran</label><input type="text" id="jm" placeholder="Contoh: IPAS"></div>'
+ +'<div><label class="f">Materi</label><input type="text" id="jmat" placeholder="Contoh: Rantai makanan"></div></div>'
+ +'<label class="f">Catatan pembelajaran</label><textarea id="jcat" placeholder="Bagaimana pembelajaran hari ini?"></textarea>'
+ +'<button class="btn small" id="jadd" style="margin-top:12px">Simpan Jurnal</button></div>'
+ +'<div class="card" style="margin-top:14px"><h3>Jurnal terakhir</h3><ul class="clean" id="jlist"></ul></div>';
+ function render(){document.getElementById("jlist").innerHTML=jurnal.map(function(j){
+  return "<li><b>"+esc(j.mapel)+" — "+esc(j.materi)+"</b> <span class='pill'>Kelas "+j.kelas+"</span><br><span class='mut'>"+j.tgl+"</span><br>"+esc(j.catatan)+"</li>"}).join("")}
+ render();
+ document.getElementById("jadd").onclick=function(){
+  var m=document.getElementById("jm").value.trim(),mat=document.getElementById("jmat").value.trim(),c=document.getElementById("jcat").value.trim();
+  if(!m||!mat){toast("Isi mata pelajaran dan materinya dulu ya");return}
+  jurnal.unshift({tgl:"Hari ini",kelas:state.rombel,mapel:m,materi:mat,catatan:c||"—"});render();toast("Jurnal tersimpan")};
+},
+catatan:function(){
+ document.getElementById("main").innerHTML=head("Catatan Siswa","Perkembangan, prestasi, dan hal penting tiap siswa.")
+ +'<div class="card"><h3>Tambah catatan</h3><label class="f">Siswa</label><select id="cs">'
+ +mySiswa().map(function(s){return "<option>"+esc(s.nama)+" ("+s.kelas+")</option>"}).join("")+'</select>'
+ +'<label class="f">Catatan</label><textarea id="ci" placeholder="Tulis catatan tentang siswa ini…"></textarea>'
+ +'<button class="btn small" id="cadd" style="margin-top:12px">Simpan Catatan</button></div>'
+ +'<div class="card" style="margin-top:14px"><ul class="clean" id="clist"></ul></div>';
+ function render(){document.getElementById("clist").innerHTML=catatan.map(function(c){
+  return "<li><b>"+esc(c.siswa)+"</b> <span class='mut'>• "+c.tgl+"</span><br>"+esc(c.isi)+"</li>"}).join("")}
+ render();
+ document.getElementById("cadd").onclick=function(){var i=document.getElementById("ci").value.trim();if(!i){toast("Tulis catatannya dulu ya");return}
+  catatan.unshift({siswa:document.getElementById("cs").value,isi:i,tgl:"Hari ini"});render();toast("Catatan tersimpan")};
+},
+les:function(){
+ var anak=siswa.filter(function(s){return "123".indexOf(s.kelas[0])>-1}).slice(0,10);
+ var tahap=["Mengenal huruf","Membaca suku kata","Membaca kata","Membaca kalimat","Membaca lancar"];
+ document.getElementById("main").innerHTML=head("Jurnal Les Membaca","Untuk siswa kelas 1 sampai kelas 3. Pantau tahap membaca tiap anak.")
+ +'<div class="card tblwrap"><table><thead><tr><th>Siswa</th><th>Kelas</th><th>Tahap membaca</th><th>Kemajuan</th></tr></thead><tbody>'
+ +anak.map(function(s,i){var t=i%5;return "<tr><td><b>"+esc(s.nama)+"</b></td><td>"+s.kelas+"</td><td>"+tahap[t]+'</td><td><div class="bar" style="min-width:110px"><i style="width:'+((t+1)*20)+'%"></i></div></td></tr>'}).join("")
+ +'</tbody></table><p class="mut">Di versi GitHub, tahap tiap anak bisa diperbarui guru dan tersimpan ke Drive.</p></div>';
+},
+tujuan:function(){
+ var kelas=state.tpKelas,mapel=state.tpMapel,fase=tpFase(kelas),list=tpList(mapel,kelas);
+ var elemen=[];list.forEach(function(t){if(elemen.indexOf(t[0])<0)elemen.push(t[0])});
+ var totalTP=0;TP_ORDER.forEach(function(m){for(var k=1;k<=6;k++)totalTP+=tpList(m,k).length});
+ document.getElementById("main").innerHTML=head("Tujuan Pembelajaran",
+  "Tujuan Pembelajaran (TP) untuk semua kelas 1 sampai 6 dan semua mata pelajaran, disesuaikan dengan Kurikulum Merdeka yang berjalan di Sekolah Dasar: Fase A (kelas 1–2), Fase B (kelas 3–4), dan Fase C (kelas 5–6). TP sama untuk rombel A, B, C, dan D pada tingkat kelas yang sama.")
+ +'<div class="toolbar"><div><label class="f" for="tpKelas" style="margin-top:0">Tingkat kelas</label>'
+ +'<select id="tpKelas">'+[1,2,3,4,5,6].map(function(k){return '<option value="'+k+'"'+(k===kelas?" selected":"")+'>Kelas '+k+" (Fase "+tpFase(k)+")</option>"}).join("")+"</select></div>"
+ +'<div><label class="f" for="tpMapel" style="margin-top:0">Mata pelajaran</label>'
+ +'<select id="tpMapel">'+TP_ORDER.map(function(m){return "<option"+(m===mapel?" selected":"")+">"+m+"</option>"}).join("")+"</select></div>"
+ +'<div><label class="f" for="tpQ" style="margin-top:0">Cari TP</label><input type="text" id="tpQ" placeholder="Cari kata, mis. pecahan…"></div></div>'
+ +'<div class="card" style="margin-bottom:14px"><h3>'+esc(mapel)+" — Kelas "+kelas+" (Fase "+fase+")</h3>"
+ +"<p>"+esc(TP[mapel].ket)+"</p>"
+ +'<p class="mut"><b>Capaian Pembelajaran Fase '+fase+":</b> "+esc(TP[mapel].cp[fase])+"</p>"
+ +'<p><span class="pill blue">'+esc(tpStatus(mapel,kelas))+"</span></p>"
+ +"<p>"+elemen.map(function(e){return '<span class="pill" style="margin:0 6px 6px 0">'+esc(e)+"</span>"}).join("")
+ +'<span class="mut">'+list.length+" TP pada pilihan ini • total "+totalTP+" TP untuk kelas 1–6 semua mata pelajaran</span></p>"
+ +'<div class="dlbar"><span class="mut">Unduh TP pilihan ini, atau seluruh TP kelas 1–6 semua mata pelajaran:</span>'
+ +'<button class="btn small excel" onclick="dlTujuanExcel()">⬇️ Excel TP Ini</button>'
+ +'<button class="btn small word" onclick="dlTujuanWord()">⬇️ Word TP Ini</button>'
+ +'<button class="btn small excel" onclick="dlTujuanSemuaExcel()">⬇️ Excel Semua Kelas & Mapel</button></div></div>'
+ +'<div class="card tblwrap"><table><thead><tr><th>No</th><th>Elemen</th><th>Tujuan Pembelajaran — peserta didik mampu…</th></tr></thead><tbody id="tpTb"></tbody></table>'
+ +'<p class="mut" style="margin-top:12px">TP ini turunan Capaian Pembelajaran Kurikulum Merdeka yang dirinci per tingkat kelas. Sesuaikan urutan dan kedalamannya dengan Alur Tujuan Pembelajaran (ATP), modul ajar, serta kondisi peserta didik di sekolah, dengan pendekatan pembelajaran mendalam (berkesadaran, bermakna, dan menggembirakan). Muatan lokal selain Bahasa Inggris mengikuti ketentuan daerah dan sekolah masing-masing.</p></div>'
+ +'<div class="card" style="margin-top:14px"><h3>Peta Tujuan Pembelajaran — ketuk untuk membuka</h3>'
+ +TP_ORDER.map(function(m){
+   return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)">'
+   +'<b style="flex:1;min-width:210px">'+esc(m)+"</b>"
+   +[1,2,3,4,5,6].map(function(k){
+     var on=(m===mapel&&k===kelas);
+     return '<button class="btn '+(on?"small":"ghost")+'" data-tp-mapel="'+esc(m)+'" data-tp-kelas="'+k+'">Kelas '+k+" • "+tpList(m,k).length+" TP</button>"}).join("")
+   +"</div>"}).join("")
+ +"</div>";
+ function renderTP(){
+  var q=(document.getElementById("tpQ").value||"").toLowerCase();
+  var rows=list.map(function(t,i){return [t,i]}).filter(function(x){
+   return !q||x[0][0].toLowerCase().indexOf(q)>-1||x[0][1].toLowerCase().indexOf(q)>-1});
+  document.getElementById("tpTb").innerHTML=rows.map(function(x){
+   return "<tr><td>"+(x[1]+1)+"</td><td><span class='pill'>"+esc(x[0][0])+"</span></td><td>Peserta didik mampu "+esc(x[0][1])+".</td></tr>"}).join("")
+   ||'<tr><td colspan="3" class="mut">Tidak ada TP yang cocok dengan pencarian.</td></tr>';
+ }
+ renderTP();
+ document.getElementById("tpQ").oninput=renderTP;
+ document.getElementById("tpKelas").onchange=function(){state.tpKelas=+this.value;go("tujuan")};
+ document.getElementById("tpMapel").onchange=function(){state.tpMapel=this.value;go("tujuan")};
+ document.querySelectorAll("[data-tp-mapel]").forEach(function(b){b.onclick=function(){
+  state.tpMapel=b.dataset.tpMapel;state.tpKelas=+b.dataset.tpKelas;go("tujuan")}});
+},
+nilai:function(){
+ var ms=mySiswa(),mapels=MAPELS;
+ var kelasAwal=state.rombel;
+ document.getElementById("main").innerHTML=head("Nilai & Analisis",
+  "Rekap nilai per mata pelajaran. Nilai di bawah KKM "+state.kkm+" ditandai kuning. Data nilai berada di file terpisah dari file data siswa.")
+ +'<div class="card" style="margin-bottom:14px"><h3>📊 File Data Nilai (terpisah dari data siswa)</h3>'
+ +'<div class="steps"><div class="step"><b>1. Pilih kelas</b>Satu berkas nilai untuk satu kelas, dari 1A sampai 6D.</div>'
+ +'<div class="step"><b>2. Unduh format nilai</b>Nama & NISN siswa sudah terisi, tinggal isi nilainya.</div>'
+ +'<div class="step"><b>3. Isi nilai 0–100</b>Kolom kosong tidak mengubah nilai lama.</div>'
+ +'<div class="step"><b>4. Import berkasnya</b>Nilai dicocokkan ke siswa melalui NISN.</div></div>'
+ +'<div class="grid g3"><div><label class="f" for="nilKelas">Kelas tujuan</label>'
+ +'<select id="nilKelas"'+(fullAccess()?"":" disabled")+'>'+KELAS.map(function(k){return "<option"+(k===kelasAwal?" selected":"")+">"+k+"</option>"}).join("")+"</select>"
+ +(fullAccess()?"":'<p class="mut" style="margin:6px 2px 0">Guru hanya mengisi nilai kelas yang diampu.</p>')+"</div>"
+ +'<div><label class="f">Format nilai</label><button class="btn small excel" id="nilTplBtn" style="width:100%">⬇️ Unduh Format Nilai Excel</button></div>'
+ +'<div><label class="f">Berkas nilai yang sudah diisi</label><button class="btn small" id="nilImpBtn" style="width:100%">⬆️ Import Nilai Excel</button>'
+ +'<input type="file" id="nilFile" accept=".xlsx,.xls,.csv" style="display:none"></div></div>'
+ +'<div class="result '+(state.nilaiMsg?(state.nilaiErr?"err":"ok"):"")+'" id="nilResult">'+esc(state.nilaiMsg)+"</div>"
+ +'<div class="dlbar"><span class="mut">Unduh file data nilai (hanya nilai, tanpa data identitas siswa selain nama & NISN):</span>'
+ +'<button class="btn small excel" id="nilDlKelasBtn">⬇️ Excel Nilai Kelas Terpilih</button>'
+ +(fullAccess()?'<button class="btn small excel" onclick="dlDataset(\'nilai\')">⬇️ Excel Nilai Semua Kelas</button>':"")
+ +'<button class="btn ghost" onclick="go(\'unduh\')">Semua Unduhan</button></div></div>'
+ +'<div class="card" style="margin-bottom:14px"><h3>Analisis kelas</h3>'+mapels.map(function(m){
+   var a=avgMapel(ms,m);
+   var t=ms.filter(function(s){return s.nilai[m]>=state.kkm}).length;
+   return '<div class="bar-row"><span>'+m+'</span><span class="bar"><i class="'+(a>0&&a<state.kkm?"low":"")+'" style="width:'+a+'%"></i></span><b>'+(a||"—")+'</b></div><p class="mut" style="margin:0 0 6px">'+t+" dari "+ms.length+" siswa tuntas</p>"}).join("")+"</div>"
+ +'<div class="card tblwrap"><table><thead><tr><th>Siswa</th><th>Kelas</th>'+mapels.map(function(m){return "<th>"+m+"</th>"}).join("")+"<th>Rata-rata</th></tr></thead><tbody>"
+ +ms.map(function(s){return "<tr><td><b>"+esc(s.nama)+"</b></td><td>"+s.kelas+"</td>"+mapels.map(function(m){
+   var v=s.nilai[m];return "<td>"+(v===0?"—":v<state.kkm?'<span class="pill warn">'+v+"</span>":v)+"</td>"}).join("")+"<td><b>"+(avg(s)||"—")+"</b></td></tr>"}).join("")
+ +"</tbody></table></div>";
+ var nilKelas=document.getElementById("nilKelas");
+ document.getElementById("nilTplBtn").onclick=function(){templateNilai(nilKelas.value)};
+ document.getElementById("nilDlKelasBtn").onclick=function(){dlNilaiKelas(nilKelas.value)};
+ var nilFile=document.getElementById("nilFile");
+ document.getElementById("nilImpBtn").onclick=function(){nilFile.click()};
+ nilFile.onchange=function(){
+  if(!nilFile.files.length)return;
+  toast("Membaca berkas nilai "+nilFile.files[0].name+"…");
+  importNilaiFile(nilFile.files[0],nilKelas.value,function(res){
+   if(res.err){state.nilaiMsg=res.err;state.nilaiErr=true}
+   else{
+    state.nilaiMsg="Import nilai selesai: nilai "+res.updated+" siswa kelas "+res.kelas+" diperbarui."
+     +(res.notFound?" "+res.notFound+" baris dilewati karena siswanya tidak ditemukan (periksa NISN, atau impor dulu data siswanya).":"")
+     +(res.skipContoh?" "+res.skipContoh+" baris contoh dilewati.":"")
+     +(res.skipLain?" "+res.skipLain+" baris dilewati karena di luar kelas akses Anda.":"")
+     +(res.updated===0?" Periksa lagi isi berkas nilainya.":"");
+    state.nilaiErr=res.updated===0;
+   }
+   go("nilai");
+   toast(state.nilaiErr?"Import nilai belum berhasil, lihat keterangan di atas":"Import nilai berhasil");
+  });
+ };
+},
+remedial:function(){
+ var ms=mySiswa().filter(function(s){return avg(s)>0&&avg(s)<state.kkm});
+ document.getElementById("main").innerHTML=head("Remedial","Siswa dengan rata-rata di bawah KKM "+state.kkm+", otomatis terdaftar di sini.")
+ +'<div class="card tblwrap">'+(ms.length?'<table><thead><tr><th>Siswa</th><th>Kelas</th><th>Rata-rata</th><th>Mapel di bawah KKM</th><th></th></tr></thead><tbody>'
+ +ms.map(function(s){var low=Object.keys(s.nilai).filter(function(m){return s.nilai[m]>0&&s.nilai[m]<state.kkm});
+  return "<tr><td><b>"+esc(s.nama)+"</b></td><td>"+s.kelas+"</td><td>"+avg(s)+"</td><td>"+low.join(", ")+'</td><td><button class="btn small" onclick="toast(&quot;Jadwal remedial dibuat&quot;)">Jadwalkan</button></td></tr>'}).join("")
+ +"</tbody></table>":'<p class="mut">Semua siswa sudah tuntas. 🎉</p>')+"</div>";
+},
+tugas:function(){
+ document.getElementById("main").innerHTML=head("Tugas & PR","Daftar tugas kelas dan batas pengumpulannya.")
+ +'<div class="card"><h3>Tambah tugas</h3><label class="f">Judul tugas</label><input type="text" id="tj" placeholder="Contoh: PR Bahasa Indonesia hal. 30">'
+ +'<label class="f">Batas pengumpulan</label><input type="text" id="tt" placeholder="Contoh: 18 Des 2026">'
+ +'<button class="btn small" id="tadd" style="margin-top:12px">Simpan Tugas</button></div>'
+ +'<div class="card" style="margin-top:14px"><ul class="clean" id="tlist"></ul></div>';
+ function render(){document.getElementById("tlist").innerHTML=tugas.map(function(t){
+  return "<li><b>"+esc(t.judul)+"</b> <span class='pill "+(t.status==="Selesai"?"":"blue")+"'>"+t.status+"</span><br><span class='mut'>Kelas "+t.kelas+" • dikumpulkan "+esc(t.tempo)+"</span></li>"}).join("")}
+ render();
+ document.getElementById("tadd").onclick=function(){var j=document.getElementById("tj").value.trim();if(!j){toast("Tulis judul tugasnya dulu ya");return}
+  tugas.unshift({judul:j,kelas:state.rombel,tempo:document.getElementById("tt").value.trim()||"—",status:"Berlangsung"});render();toast("Tugas tersimpan")};
+},
+agenda:function(){
+ document.getElementById("main").innerHTML=head("Kalender & Agenda Kelas","Kegiatan sekolah dan kelas yang akan datang.")
+ +'<div class="grid g3">'+agenda.map(function(a){return '<div class="card"><span class="pill blue">'+a.tgl+"</span><h3 style='margin-top:10px'>"+a.judul+"</h3><p class='mut'>"+a.ket+"</p></div>"}).join("")+"</div>";
+},
+ortu:function(){
+ document.getElementById("main").innerHTML=head("Komunikasi Orang Tua","Siapkan pesan WhatsApp untuk orang tua siswa, lalu salin dan kirim.")
+ +'<div class="card"><label class="f">Siswa</label><select id="os">'+mySiswa().map(function(s,i){return '<option value="'+i+'">'+esc(s.nama)+" ("+s.kelas+")"+(s.wa?" — WA "+esc(s.wa):" — WA belum diisi")+"</option>"}).join("")+"</select>"
+ +'<label class="f">Isi pesan</label><textarea id="oi">Assalamu’alaikum Bapak/Ibu, kami dari SD Bina Bangsa 01 ingin menyampaikan perkembangan putra/putri Bapak/Ibu di kelas. Terima kasih.</textarea>'
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn small" id="ocopy">Salin Pesan</button>'
+ +'<button class="btn ghost" id="owa">Buka WhatsApp</button></div></div>';
+ document.getElementById("owa").onclick=function(){
+  var s=mySiswa()[+document.getElementById("os").value];
+  var no=String((s&&s.wa)||"").replace(/[^0-9]/g,"");
+  if(no.indexOf("0")===0)no="62"+no.slice(1);
+  if(!no){toast("Nomor WhatsApp orang tua siswa ini belum diisi di Data Siswa");return}
+  window.open("https://wa.me/"+no+"?text="+encodeURIComponent(document.getElementById("oi").value),"_blank")};
+ document.getElementById("ocopy").onclick=function(){
+  var s=mySiswa()[+document.getElementById("os").value];
+  var txt="Untuk orang tua "+(s?s.nama+" ("+s.kelas+")":"")+":\n"+document.getElementById("oi").value;
+  if(navigator.clipboard)navigator.clipboard.writeText(txt);
+  toast("Pesan disalin, siap ditempel ke WhatsApp")};
+},
+cepat:function(){
+ document.getElementById("main").innerHTML=head("Catatan Cepat","Pengingat singkat untuk diri sendiri.")
+ +'<div class="toolbar"><input type="text" id="qi" placeholder="Tulis pengingat…"><button class="btn small" id="qadd">Tambah</button></div>'
+ +'<div class="card"><ul class="clean" id="qlist"></ul></div>';
+ function render(){document.getElementById("qlist").innerHTML=cepat.map(function(c,i){
+  return "<li style='display:flex;gap:10px;align-items:center'><span style='flex:1'>⚡ "+esc(c)+'</span><button class="btn ghost" data-i="'+i+'">Selesai</button></li>'}).join("")||'<li class="mut">Tidak ada pengingat. Santai dulu ☕</li>';
+  document.querySelectorAll("#qlist button").forEach(function(b){b.onclick=function(){cepat.splice(+b.dataset.i,1);render();toast("Pengingat selesai")}}) }
+ render();
+ document.getElementById("qadd").onclick=function(){var v=document.getElementById("qi").value.trim();if(!v)return;cepat.unshift(v);document.getElementById("qi").value="";render()};
+},
+rekap:function(){
+ var ms=mySiswa();
+ document.getElementById("main").innerHTML=head("Rekap & Laporan per Semester","Ringkasan satu semester untuk rapor dan laporan ke Kepala Sekolah.")
+ +'<div class="grid g3"><div class="card stat"><div class="n">'+ms.length+'</div><div class="l">Siswa dalam rekap</div></div>'
+ +'<div class="card stat"><div class="n">'+ms.filter(function(s){return avg(s)>=state.kkm}).length+'</div><div class="l">Tuntas (≥ KKM '+state.kkm+')</div></div>'
+ +'<div class="card stat"><div class="n">'+ms.filter(function(s){return avg(s)>0&&avg(s)<state.kkm}).length+'</div><div class="l">Remedial</div></div></div>'
+ +'<div class="card tblwrap" style="margin-top:14px"><table><thead><tr><th>Peringkat</th><th>Siswa</th><th>Kelas</th><th>Rata-rata</th></tr></thead><tbody>'
+ +ms.filter(function(s){return avg(s)>0}).sort(function(a,b){return avg(b)-avg(a)}).slice(0,10).map(function(s,i){
+   return "<tr><td>"+(i+1)+"</td><td><b>"+esc(s.nama)+"</b></td><td>"+s.kelas+"</td><td>"+avg(s)+"</td></tr>"}).join("")
+ +'</tbody></table><button class="btn small excel" style="margin-top:14px" onclick="dlDataset(\'rekap\')">⬇️ Unduh Rekap Semester (Excel)</button></div>';
+},
+surat:function(){
+ document.getElementById("main").innerHTML=head("Surat Aktif & Pindah","Buat surat keterangan aktif dan surat pindah dengan nomor otomatis.")
+ +'<div class="grid g2"><div class="card"><h3>✉️ Surat Keterangan Aktif</h3><p class="mut">Untuk keperluan beasiswa, PIP, dan administrasi orang tua.</p><button class="btn small" onclick="dlDataset(\'surat\')">⬇️ Unduh Surat (Word)</button></div>'
+ +'<div class="card"><h3>📤 Surat Pindah</h3><p class="mut">Untuk siswa yang pindah ke sekolah lain, lengkap dengan data asal.</p><button class="btn small" onclick="dlDataset(\'surat\')">⬇️ Unduh Surat (Word)</button></div></div>'
+ +(fullAccess()?"":'<div class="note">Pembuatan surat resmi biasanya dilakukan TU. Surat resmi diterbitkan TU/Kepala Sekolah.</div>');
+},
+inventaris:function(){
+ document.getElementById("main").innerHTML=head("Inventaris","Barang milik sekolah dan kondisinya.")
+ +'<div class="card tblwrap"><table><thead><tr><th>Barang</th><th>Jumlah</th><th>Kondisi</th></tr></thead><tbody>'
+ +inventaris.map(function(x){return "<tr><td><b>"+x[0]+"</b></td><td>"+x[1]+"</td><td>"+(x[2]==="Baik"?'<span class="pill">Baik</span>':'<span class="pill warn">'+x[2]+"</span>")+"</td></tr>"}).join("")
+ +"</tbody></table></div>";
+},
+pengumuman:function(){
+ document.getElementById("main").innerHTML=head("Pengumuman","Informasi resmi untuk guru, TU, dan orang tua.")
+ +'<div class="grid g2">'+pengumuman.map(function(p){return '<div class="card"><h3>📣 '+p.judul+"</h3><p class='mut'>"+p.isi+"</p></div>"}).join("")+"</div>";
+},
+unduh:function(){
+ document.getElementById("main").innerHTML=head("Unduh & Simpan Data","File data siswa dan file data nilai terpisah: file data siswa hanya memuat data siswa saja tanpa nilai, dan data nilai berada di berkasnya sendiri. Data tabel lain diunduh sebagai Excel; data tulisan (jurnal, catatan, surat, pengumuman) sebagai Word. "+scopeLead())
+ +'<div class="grid g3"><div class="card"><h3>🧒 File Data Siswa</h3><p class="mut">Satu berkas .xlsx hanya berisi data siswa: nama, kelas, NISN, orang tua, kontak, alamat — tanpa nilai sama sekali.</p>'
+ +'<button class="btn small excel" onclick="dlDataset(\'siswa\')">⬇️ Unduh Data Siswa (Excel)</button></div>'
+ +'<div class="card"><h3>📊 File Data Nilai</h3><p class="mut">Berkas .xlsx terpisah khusus nilai per mata pelajaran beserta analisis ketuntasannya.</p>'
+ +'<button class="btn small excel" onclick="dlDataset(\'nilai\')">⬇️ Unduh Data Nilai (Excel)</button></div>'
+ +'<div class="card"><h3>📘 Semua Data Tulisan</h3><p class="mut">Satu berkas .doc berisi jurnal, catatan siswa, tugas, agenda, pengumuman, catatan cepat, dan surat.</p>'
+ +'<button class="btn small word" onclick="dlTulisanWord()">⬇️ Unduh Tulisan (Word)</button></div></div>'
+ +'<div class="grid g2" style="margin:14px 0"><div class="card"><h3>⬆️ Import data siswa</h3><p class="mut">Format Excel data siswa per kelas (1A–6D), hanya data siswa tanpa kolom nilai.</p>'
+ +'<button class="btn small" onclick="go(\'siswa\')">Ke Import Data Siswa</button></div>'
+ +'<div class="card"><h3>⬆️ Import data nilai</h3><p class="mut">Format Excel nilai per kelas yang terpisah, nama & NISN sudah terisi tinggal mengisi nilainya.</p>'
+ +'<button class="btn small" onclick="go(\'nilai\')">Ke Import Data Nilai</button></div></div>'
+ +'<div class="card tblwrap"><h3>Unduh per jenis data</h3><table><thead><tr><th>Data</th><th>Format</th><th>Isi</th><th></th></tr></thead><tbody>'
+ +DL_LIST.map(function(it){return "<tr><td><b>"+it[1]+"</b></td><td>"+(it[2]==="Excel"?'<span class="pill">📗 Excel .xlsx</span>':'<span class="pill blue">📘 Word .doc</span>')+"</td><td class='mut'>"+it[3]+'</td><td><button class="btn small '+(it[2]==="Word"?"word":"excel")+'" onclick="dlDataset(\''+it[0]+'\')">⬇️ Unduh</button></td></tr>'}).join("")
+ +'</tbody></table><p class="mut" style="margin-top:12px">Data yang baru diimpor atau diubah selama halaman ini terbuka ikut terunduh. Di versi GitHub nanti, data yang sama tersimpan di Google Drive masing-masing pengguna.</p></div>';
+},
+profil:function(){
+ document.getElementById("main").innerHTML=head("Profil Guru","Data akun yang sedang masuk.")
+ +'<div class="card"><table><tbody>'
+ +"<tr><th>Email</th><td>"+esc(state.email)+"</td></tr>"
+ +"<tr><th>Peran</th><td>"+state.role+"</td></tr>"
+ +(fullAccess()?"<tr><th>Akses</th><td>Semua kelas dan semua menu</td></tr>":"<tr><th>Kelas</th><td>"+state.rombel+"</td></tr>")
+ +(state.role==="Guru Mapel"?"<tr><th>Mata pelajaran</th><td>"+state.mapel+"</td></tr>":"")
+ +"<tr><th>Sekolah</th><td>SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa</td></tr>"
+ +'</tbody></table><p class="mut" style="margin-top:12px">Profil terhubung ke akun Google Anda; cadangan pribadi tersimpan di Google Drive Anda.</p></div>';
+},
+pengaturan:function(){
+ document.getElementById("main").innerHTML=head("Pengaturan KKM","Geser untuk mengubah KKM, lalu lihat daftar remedial dan analisis nilai ikut berubah.")
+ +'<div class="card"><label class="f">KKM saat ini: <span id="kv">'+state.kkm+'</span></label>'
+ +'<input type="range" id="kkm" min="60" max="90" value="'+state.kkm+'" style="width:100%;min-height:44px">'
+ +'<p class="mut" id="kinfo"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" onclick="go(\'remedial\')">Lihat Remedial</button><button class="btn ghost" onclick="go(\'nilai\')">Lihat Analisis Nilai</button></div></div>';
+ function info(){var ms=mySiswa();document.getElementById("kv").textContent=state.kkm;
+  document.getElementById("kinfo").textContent="Dengan KKM "+state.kkm+", "+ms.filter(function(s){return avg(s)>0&&avg(s)<state.kkm}).length+" dari "+ms.length+" siswa masuk remedial."}
+ info();
+ document.getElementById("kkm").oninput=function(){state.kkm=+this.value;info()};
+}
+};
+</script>
+<script src="app-github.js"></script>
+</body>
+</html>
