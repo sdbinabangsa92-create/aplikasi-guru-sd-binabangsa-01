@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:#eef4ef;color:#17301f;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
@@ -30,7 +31,7 @@ a{color:var(--green2)}
 .badge{display:inline-block;background:#fff3cd;color:#7a5b00;border:1px solid #f0d98c;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700}
 .center{text-align:center}
 label.f{display:block;font-weight:700;font-size:.85rem;margin:14px 0 6px}
-input[type=email],input[type=text],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fbfdfb;min-height:44px}
+input[type=email],input[type=text],input[type=date],input[type=number],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fbfdfb;min-height:44px}
 textarea{min-height:76px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--green2);border-color:transparent}
 .roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
@@ -89,6 +90,12 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
 .result{margin-top:12px;border-radius:12px;padding:11px 13px;font-size:.88rem;line-height:1.55;display:none}
 .result.ok{display:block;background:#e7f4ea;border:1px solid #a9d3b4;color:#14532d}
 .result.err{display:block;background:#fbe3e0;border:1px solid #eda9a0;color:#7c241a}
+.soal-item{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:#fbfdfb}
+.soal-item .ops{display:flex;gap:6px;flex-wrap:wrap}
+.soal-item .ops button{min-height:36px}
+.soal-item.warn-item{background:#fff8e1;border-color:#f0d98c}
+.tp-check{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.tp-check input{width:20px;height:20px;flex:none;margin-top:2px}
 @media(max-width:860px){.steps{grid-template-columns:1fr 1fr}}
 .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%) translateY(80px);background:var(--dark);color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;transition:.3s;z-index:60;max-width:92vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.25)}
 .toast.show{transform:translateX(-50%)}
@@ -184,7 +191,7 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
 <div class="toast" id="toast"></div>
 
 <script>
-var state={role:"Guru Kelas",rombel:"4A",mapel:"Matematika",email:"",kkm:75,view:"dashboard",importMsg:"",importErr:false,nilaiMsg:"",nilaiErr:false,tpKelas:4,tpMapel:"Matematika"};
+var state={role:"Guru Kelas",rombel:"4A",mapel:"Matematika",email:"",kkm:75,view:"dashboard",importMsg:"",importErr:false,nilaiMsg:"",nilaiErr:false,tpKelas:4,tpMapel:"Matematika",soalQ:"",soalFKelas:"",soalFMapel:"",soalFJenis:"",soalDraft:null,soalImportMsg:"",soalImportErr:false,soalImportPreview:null,soalImpTeks:""};
 var KELAS=[];for(var g=1;g<=6;g++)["A","B","C","D"].forEach(function(h){KELAS.push(g+h)});
 var NAMA=["Aisyah Putri","Bima Aditya","Citra Lestari","Dimas Prasetyo","Eka Nuraini","Fajar Ramadhan","Gita Amelia","Hadi Saputra","Intan Permata","Joko Santoso","Kirana Ayu","Lutfi Hakim","Maya Anggraini","Naufal Rizki","Olivia Sari","Putra Wijaya","Qonita Zahra","Rafi Akbar","Salsabila Nisa","Taufik Hidayat","Umi Kulsum","Vino Alvaro","Wulan Dari","Yusuf Maulana","Zahra Aulia","Andi Kurnia","Bella Safira","Cahya Nugroho","Dewi Sartika","Erlangga Putra"];
 var siswa=[];KELAS.forEach(function(k,ki){for(var j=0;j<12;j++){var i=ki*12+j;
@@ -201,13 +208,23 @@ var agenda=[{tgl:"15 Des 2026",judul:"Rapat guru & persiapan rapor",ket:"Ruang g
 var tugas=[{judul:"PR Matematika: pecahan senilai hal. 42",kelas:"4A",tempo:"16 Des 2026",status:"Berlangsung"},
 {judul:"Membaca cerita & menulis ringkasan",kelas:"4A",tempo:"17 Des 2026",status:"Berlangsung"},
 {judul:"Proyek IPAS: poster rantai makanan",kelas:"5A",tempo:"12 Des 2026",status:"Selesai"}];
+var paketSoal=[{id:"contoh-ipas-4a",contoh:true,judul:"[CONTOH] Ulangan Harian IPAS: Harmoni dalam Ekosistem",jenis:"Ulangan Harian",kelas:"4A",mapel:"IPAS",semester:"Ganjil",tanggal:"",waktu:"35 menit",
+petunjuk:"Berdoalah sebelum mengerjakan. Kerjakan soal yang mudah terlebih dahulu. Periksa kembali jawabanmu sebelum dikumpulkan.",
+tp:[],dibuatOleh:"contoh",diubahPada:"",
+butir:[
+ {id:"c1",tipe:"Pilihan Ganda",pertanyaan:"Komponen ekosistem yang berupa makhluk hidup disebut ….",pilihan:["abiotik","biotik","mineral","habitat"],kunci:"B",skor:10,tp:""},
+ {id:"c2",tipe:"Pilihan Ganda",pertanyaan:"Pada rantai makanan sawi → belalang → katak → elang, yang berperan sebagai produsen adalah ….",pilihan:["sawi","belalang","katak","elang"],kunci:"A",skor:10,tp:""},
+ {id:"c3",tipe:"Pilihan Ganda",pertanyaan:"Organisme yang membantu menguraikan sisa-sisa makhluk hidup disebut ….",pilihan:["produsen","konsumen puncak","dekomposer","herbivora"],kunci:"C",skor:10,tp:""},
+ {id:"c4",tipe:"Isian Singkat",pertanyaan:"Gabungan beberapa rantai makanan yang saling berhubungan disebut ….",pilihan:["","","",""],kunci:"Jaring-jaring makanan",skor:20,tp:""},
+ {id:"c5",tipe:"Uraian",pertanyaan:"Jelaskan dua cara menjaga keseimbangan ekosistem di lingkungan sekolahmu!",pilihan:["","","",""],kunci:"Pedoman: menyebut dua cara yang tepat, misalnya menanam/merawat tanaman, tidak membuang sampah sembarangan, menghemat air, atau melindungi hewan di lingkungan sekolah. Skor penuh bila dua cara dijelaskan dengan benar.",skor:50,tp:""}
+]}];
 var inventaris=[["Proyektor kelas","4 unit","Baik"],["Laptop guru","12 unit","Baik"],["Buku paket IPAS kelas 4","86 eksemplar","Baik"],["Meja & kursi siswa","324 set","3 perlu perbaikan"],["Papan tulis putih","24 unit","Baik"]];
 var pengumuman=[{judul:"Libur semester 21 Desember 2026 – 3 Januari 2027",isi:"Siswa masuk kembali Senin, 4 Januari 2027."},
 {judul:"Pengumpulan nilai rapor",isi:"Nilai akhir semester dikumpulkan ke TU paling lambat 16 Desember 2026."}];
 
 var MENUS=[
  {g:"Utama",items:[["dashboard","🏠","Dashboard"],["siswa","🧒","Data Siswa"],["absen","✅","Absen Kelas"],["jurnal","📓","Jurnal Kelas"]]},
- {g:"Pembelajaran",items:[["tujuan","🎯","Tujuan Pembelajaran"],["catatan","📝","Catatan Siswa"],["les","📖","Jurnal Les Membaca"],["nilai","📊","Nilai & Analisis"],["remedial","🔁","Remedial"],["tugas","📌","Tugas & PR"]]},
+ {g:"Pembelajaran",items:[["tujuan","🎯","Tujuan Pembelajaran"],["catatan","📝","Catatan Siswa"],["les","📖","Jurnal Les Membaca"],["nilai","📊","Nilai & Analisis"],["remedial","🔁","Remedial"],["tugas","📌","Tugas & PR"],["soal","❓","Pembuatan Soal"]]},
  {g:"Kelas & Komunikasi",items:[["agenda","🗓️","Kalender & Agenda"],["ortu","💬","Komunikasi Orang Tua"],["cepat","⚡","Catatan Cepat"]]},
  {g:"Administrasi",items:[["rekap","🗃️","Rekap per Semester"],["surat","✉️","Surat Aktif & Pindah"],["inventaris","🧰","Inventaris"],["pengumuman","📣","Pengumuman"],["unduh","⬇️","Unduh & Simpan Data"]]},
  {g:"Akun",items:[["profil","👤","Profil Guru"],["pengaturan","⚙️","Pengaturan KKM"]]}
@@ -236,6 +253,7 @@ var DL_LIST=[
  ["jurnal","Jurnal Kelas","Word","Catatan pembelajaran setiap pertemuan"],
  ["catatan","Catatan Siswa","Word","Perkembangan dan prestasi tiap siswa"],
  ["tugas","Tugas & PR","Word","Daftar tugas dan batas pengumpulannya"],
+ ["soal","Bank Soal","Excel","Paket soal ulangan & PR beserta butir, kunci, skor, dan TP terkait"],
  ["agenda","Kalender & Agenda","Word","Kegiatan sekolah dan kelas"],
  ["pengumuman","Pengumuman","Word","Informasi resmi sekolah"],
  ["cepat","Catatan Cepat","Word","Pengingat pribadi guru"],
@@ -364,6 +382,7 @@ function buildDataset(key){
   sec=catatan.map(function(c){return {h:c.siswa,p:[c.tgl,c.isi]}});
   return {title:"Catatan Siswa",sheets:[{name:"Catatan Siswa",rows:rows}],sections:sec};
  }
+ if(key==="soal"){return bankSoalDataset(myPaketSoal());}
  if(key==="tugas"){
   var tt=myTugas();
   rows=[["Judul Tugas","Kelas","Batas Pengumpulan","Status"]].concat(tt.map(function(t){return [t.judul,t.kelas,t.tempo,t.status]}));
@@ -1044,6 +1063,705 @@ function dlTujuanSemuaExcel(){
  downloadExcel(sheets,"Tujuan-Pembelajaran-Kelas-1-6-Semua-Mapel-Kurikulum-Merdeka-"+stamp()+".xlsx");
 }
 
+
+/* ===== PEMBUATAN SOAL (ulangan & PR) ===== */
+var SOAL_JENIS=["Ulangan Harian","Ulangan Tengah Semester","Ulangan Akhir Semester","PR","Latihan"];
+var SOAL_TIPE=["Pilihan Ganda","Isian Singkat","Uraian"];
+function myRombelList(){return state.rombelList&&state.rombelList.length?state.rombelList:[state.rombel]}
+function canAccessPaket(p){
+ if(fullAccess())return true;
+ if(state.role==="Guru Mapel")return myRombelList().indexOf(p.kelas)>=0&&p.mapel===state.mapel;
+ return p.kelas===state.rombel;
+}
+function myPaketSoal(){return (paketSoal||[]).filter(canAccessPaket)}
+function soalTotal(p){return (p.butir||[]).reduce(function(a,b){return a+(+b.skor||0)},0)}
+function soalGrade(p){return parseInt(String(p.kelas||"1"),10)||1}
+function tpText(mapel,kelas,t){return t[0]+" — peserta didik mampu "+t[1]}
+function soalId(){return "soal-"+Date.now()+"-"+Math.floor(Math.random()*99999)}
+function blankButir(tipe){return{id:soalId(),tipe:tipe||"Pilihan Ganda",pertanyaan:"",pilihan:["","","",""],kunci:tipe==="Pilihan Ganda"||!tipe?"A":"",skor:tipe==="Uraian"?20:10,tp:""}}
+function blankPaket(){
+ var kelas=fullAccess()?state.rombel:myRombelList()[0];
+ var mapel=state.role==="Guru Mapel"?state.mapel:"Matematika";
+ return{id:soalId(),contoh:false,judul:"",jenis:"Ulangan Harian",kelas:kelas,mapel:mapel,
+  semester:"Ganjil",tanggal:"",waktu:"35 menit",
+  petunjuk:"Berdoalah sebelum mengerjakan. Kerjakan soal yang mudah terlebih dahulu. Periksa kembali jawabanmu sebelum dikumpulkan.",
+  tp:[],dibuatOleh:state.email||"",diubahPada:"",butir:[blankButir("Pilihan Ganda")]};
+}
+function bankSoalRows(list){
+ var ring=[["Judul Paket","Jenis","Kelas","Mata Pelajaran","Semester","Tanggal","Waktu","Jumlah Butir","Total Skor","Tujuan Pembelajaran Terkait","Contoh"]];
+ list.forEach(function(p){ring.push([p.judul,p.jenis,p.kelas,p.mapel,p.semester,p.tanggal||"",p.waktu,(p.butir||[]).length,soalTotal(p),(p.tp||[]).join(" | "),p.contoh?"Ya — contoh":""])});
+ var butir=[["Judul Paket","Kelas","Mata Pelajaran","No","Jenis Soal","Pertanyaan","Pilihan A","Pilihan B","Pilihan C","Pilihan D","Kunci / Pedoman Jawaban","Skor","TP Terkait"]];
+ list.forEach(function(p){(p.butir||[]).forEach(function(b,i){
+  butir.push([p.judul,p.kelas,p.mapel,i+1,b.tipe,b.pertanyaan,
+   b.tipe==="Pilihan Ganda"?(b.pilihan[0]||""):"",b.tipe==="Pilihan Ganda"?(b.pilihan[1]||""):"",
+   b.tipe==="Pilihan Ganda"?(b.pilihan[2]||""):"",b.tipe==="Pilihan Ganda"?(b.pilihan[3]||""):"",
+   b.kunci,+b.skor||0,b.tp||""])})});
+ return{ring:ring,butir:butir};
+}
+function bankSoalDataset(list){
+ var r=bankSoalRows(list);
+ return{title:"Bank Soal Ulangan & PR",
+  sheets:[{name:"Paket Soal",rows:r.ring},{name:"Butir Soal & Kunci",rows:r.butir}],
+  sections:[{h:"Bank Soal — "+scopeText(),table:r.ring}]};
+}
+function dlBankSoalExcel(id){
+ var list=id?myPaketSoal().filter(function(p){return p.id===id}):myPaketSoal();
+ if(!list.length){toast("Belum ada paket soal yang bisa diunduh");return}
+ var d=bankSoalDataset(list);
+ downloadExcel(d.sheets,(id?"Bank-Soal-"+list[0].kelas+"-"+list[0].mapel.replace(/[^A-Za-z0-9]+/g,"-"):"Bank-Soal-"+scopeSuffix())+"-"+stamp()+".xlsx");
+}
+function soalFileBase(p){return (p.jenis+"-"+p.mapel+"-Kelas-"+p.kelas).replace(/[^A-Za-z0-9]+/g,"-")}
+function dlSoalWord(id,kunci){
+ var p=myPaketSoal().filter(function(x){return x.id===id})[0];
+ if(!p){toast("Paket soal tidak ditemukan");return}
+ function buat(logo){
+  var kop='<table style="border:0;width:100%"><tr>'
+   +(logo?'<td style="border:0;width:90px"><img src="'+logo+'" width="82" height="82"></td>':"")
+   +'<td style="border:0;text-align:center"><div style="font-size:13pt">YAYASAN WILMAR BINA BANGSA</div>'
+   +'<div style="font-size:18pt;font-weight:bold;color:#073d27">SD BINA BANGSA 01</div>'
+   +'<div style="font-size:10pt;color:#5c7263">Excellent &amp; Trustworthy</div></td></tr></table>'
+   +'<hr style="border:2px solid #073d27">';
+  var judul='<h2 style="text-align:center">'+esc(p.jenis.toUpperCase())+(kunci?" — KUNCI JAWABAN":"")+'</h2>'
+   +'<p style="text-align:center;margin-top:0"><b>'+esc(p.judul)+'</b></p>';
+  var meta='<table><tr><th style="width:22%">Mata Pelajaran</th><td>'+esc(p.mapel)+'</td><th style="width:16%">Kelas</th><td>'+esc(p.kelas)+'</td></tr>'
+   +'<tr><th>Semester</th><td>'+esc(p.semester)+'</td><th>Tanggal</th><td>'+esc(p.tanggal||"……………………")+'</td></tr>'
+   +'<tr><th>Waktu</th><td>'+esc(p.waktu||"—")+'</td><th>Total Skor</th><td>'+soalTotal(p)+'</td></tr></table>';
+  var identitas=kunci?"":'<table><tr><td style="border:0;width:50%">Nama: ………………………………………………</td><td style="border:0">Kelas: '+esc(p.kelas)+'</td></tr>'
+   +'<tr><td style="border:0">Tanggal: ………………………………………………</td><td style="border:0">Nilai: ………………</td></tr></table>';
+  var petunjuk=(!kunci&&p.petunjuk)?'<p><b>Petunjuk:</b> '+esc(p.petunjuk)+'</p>':"";
+  var isi="";
+  if(kunci){
+   isi='<table><tr><th>No</th><th>Jenis Soal</th><th>Kunci / Pedoman Jawaban</th><th>Skor</th><th>Tujuan Pembelajaran Terkait</th></tr>'
+    +(p.butir||[]).map(function(b,i){return "<tr><td>"+(i+1)+"</td><td>"+esc(b.tipe)+"</td><td>"+esc(b.kunci||"—")+"</td><td>"+(+b.skor||0)+"</td><td>"+esc(b.tp||"—")+"</td></tr>"}).join("")
+    +'<tr><th colspan="3">Total Skor</th><th>'+soalTotal(p)+'</th><th></th></tr></table>'
+    +((p.tp&&p.tp.length)?'<p><b>Tujuan Pembelajaran paket ini:</b></p><ol>'+p.tp.map(function(t){return "<li>"+esc(t)+"</li>"}).join("")+"</ol>":"");
+  }else{
+   isi=(p.butir||[]).map(function(b,i){
+    var h='<p style="margin:14px 0 4px"><b>'+(i+1)+'.</b> '+esc(b.pertanyaan)+' <span style="color:#5c7263">(skor '+ (+b.skor||0) +')</span></p>';
+    if(b.tipe==="Pilihan Ganda"){
+     h+='<table style="border:0;margin-left:18px">'
+      +[0,1,2,3].map(function(j){return '<tr><td style="border:0;width:34px;padding:2px">'+ "ABCD"[j] +'.</td><td style="border:0;padding:2px">'+esc(b.pilihan[j]||"")+"</td></tr>"}).join("")
+      +"</table>";
+    }else if(b.tipe==="Isian Singkat"){
+     h+='<p style="margin-left:18px">Jawaban: ………………………………………………………………………………………………</p>';
+    }else{
+     h+='<p style="margin-left:18px;line-height:2">…………………………………………………………………………………………………………………………………………………………<br>…………………………………………………………………………………………………………………………………………………………<br>…………………………………………………………………………………………………………………………………………………………</p>';
+    }
+    return h;
+   }).join("");
+  }
+  var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>'
+   +esc(p.judul)+'</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#17301f}'
+   +'table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #9db8a4;padding:5px 7px;text-align:left;vertical-align:top}'
+   +'th{background:#dff0e2}h2{color:#073d27}</style></head><body>'
+   +kop+judul+meta+identitas+petunjuk+isi+"</body></html>";
+  saveBlob(new Blob(["\ufeff"+html],{type:"application/msword"}),
+   (kunci?"Kunci-Jawaban-":"Lembar-Soal-")+soalFileBase(p)+"-"+stamp()+".doc");
+  toast(kunci?"Kunci jawaban Word diunduh":"Lembar soal Word diunduh");
+ }
+ /* sematkan logo sekolah bila bisa dimuat; bila tidak, kop tetap rapi tanpa logo */
+ try{
+  fetch("assets/logo-sekolah.jpg").then(function(r){return r.ok?r.blob():Promise.reject()})
+   .then(function(b){var fr=new FileReader();fr.onload=function(){buat(fr.result)};fr.onerror=function(){buat("")};fr.readAsDataURL(b)})
+   .catch(function(){buat("")});
+ }catch(e){buat("")}
+}
+function soalBaru(){state.soalDraft=blankPaket();go("soal")}
+function soalUbah(id){
+ var p=myPaketSoal().filter(function(x){return x.id===id})[0];
+ if(!p){toast("Paket soal tidak ditemukan");return}
+ state.soalDraft=JSON.parse(JSON.stringify(p));go("soal");
+}
+function soalDuplikat(id){
+ var p=myPaketSoal().filter(function(x){return x.id===id})[0];if(!p)return;
+ var c=JSON.parse(JSON.stringify(p));c.id=soalId();c.contoh=false;
+ c.judul=p.judul.replace(/^\[CONTOH\]\s*/,"")+" (salinan)";c.diubahPada=new Date().toISOString();
+ paketSoal.unshift(c);if(window.markDirty)markDirty();go("soal");toast("Paket soal diduplikat");
+}
+function soalHapus(id){
+ var p=myPaketSoal().filter(function(x){return x.id===id})[0];if(!p)return;
+ if(!confirm("Hapus paket soal \""+p.judul+"\"?"))return;
+ paketSoal=paketSoal.filter(function(x){return x.id!==id});
+ if(state.soalDraft&&state.soalDraft.id===id)state.soalDraft=null;
+ if(window.markDirty)markDirty();go("soal");toast("Paket soal dihapus");
+}
+function soalBatal(){state.soalDraft=null;go("soal")}
+function soalSync(){
+ var d=state.soalDraft;if(!d)return;
+ document.querySelectorAll("[data-sf]").forEach(function(el){d[el.dataset.sf]=el.value});
+ d.tp=Array.prototype.slice.call(document.querySelectorAll(".soalTpCheck:checked")).map(function(c){return c.value});
+ document.querySelectorAll("[data-bf]").forEach(function(el){
+  var b=d.butir[+el.dataset.i];if(!b)return;
+  if(el.dataset.bf==="skor")b.skor=+el.value||0;else b[el.dataset.bf]=el.value;
+ });
+ document.querySelectorAll("[data-pf]").forEach(function(el){
+  var b=d.butir[+el.dataset.i];if(b)b.pilihan[+el.dataset.pf]=el.value;
+ });
+}
+function soalButirOp(op,i){
+ soalSync();var d=state.soalDraft;if(!d)return;
+ if(op==="tambah")d.butir.push(blankButir("Pilihan Ganda"));
+ else if(op==="hapus"){if(d.butir.length<=1){toast("Paket soal minimal punya 1 butir");return}d.butir.splice(i,1)}
+ else if(op==="duplikat"){var c=JSON.parse(JSON.stringify(d.butir[i]));c.id=soalId();d.butir.splice(i+1,0,c)}
+ else if(op==="naik"&&i>0){var t=d.butir[i-1];d.butir[i-1]=d.butir[i];d.butir[i]=t}
+ else if(op==="turun"&&i<d.butir.length-1){var t2=d.butir[i+1];d.butir[i+1]=d.butir[i];d.butir[i]=t2}
+ go("soal");
+}
+function soalSimpan(){
+ soalSync();var d=state.soalDraft;if(!d)return;
+ d.judul=(d.judul||"").trim();
+ if(!d.judul){toast("Isi judul paket soalnya dulu ya");return}
+ d.butir=d.butir.filter(function(b){return (b.pertanyaan||"").trim()});
+ if(!d.butir.length){toast("Isi minimal 1 butir soal");return}
+ var pgKurang=d.butir.some(function(b){return b.tipe==="Pilihan Ganda"&&b.pilihan.some(function(x){return !(x||"").trim()})});
+ if(pgKurang&&!confirm("Ada pilihan ganda yang pilihannya belum lengkap. Tetap simpan?"))return;
+ if(!canAccessPaket(d)){toast("Kelas/mata pelajaran ini di luar akses Anda");return}
+ d.diubahPada=new Date().toISOString();
+ var idx=-1;paketSoal.forEach(function(p,i){if(p.id===d.id)idx=i});
+ if(idx>=0)paketSoal[idx]=JSON.parse(JSON.stringify(d));else paketSoal.unshift(JSON.parse(JSON.stringify(d)));
+ state.soalDraft=null;
+ if(window.markDirty)markDirty();
+ go("soal");toast("Paket soal tersimpan ke bank soal");
+}
+
+
+/* ===== IMPORT SOAL (Excel/CSV, Word, teks, tempel) =====
+   Guru mengimpor butir soal dari berkas, lalu mengedit judul, kelas, mapel,
+   TP, butir, kunci, dan skor seperti biasa sebelum menyimpan ke bank soal.
+   Format unduhan bank soal (lembar "Butir Soal & Kunci") juga bisa
+   diimpor kembali karena kolomnya sama. */
+function templateSoal(){
+ var head=["No","Jenis Soal","Pertanyaan","Pilihan A","Pilihan B","Pilihan C","Pilihan D","Kunci Jawaban","Skor","Tujuan Pembelajaran"];
+ var rows=[["FORMAT IMPORT SOAL — ULANGAN & PR"],
+  ["SD Bina Bangsa 01 — isi satu baris untuk satu butir soal. Setelah diimpor, soal masih bisa diedit di aplikasi sebelum disimpan. Hapus baris contoh (baris contoh juga otomatis dilewati)."],[],head,
+  [1,"Pilihan Ganda","Contoh: Komponen ekosistem yang berupa makhluk hidup disebut ….","abiotik","biotik","mineral","habitat","B",10,""],
+  [2,"Isian Singkat","Contoh: Gabungan beberapa rantai makanan yang saling berhubungan disebut ….","","","","","Jaring-jaring makanan",20,""],
+  [3,"Uraian","Contoh: Jelaskan dua cara menjaga keseimbangan ekosistem di lingkungan sekolahmu!","","","","","Pedoman: menyebut dua cara yang tepat, misalnya menanam tanaman dan tidak membuang sampah sembarangan.",50,""]];
+ for(var i=0;i<27;i++)rows.push([i+4,"","","","","","","","",""]);
+ var petunjuk=[["PETUNJUK MENGISI FORMAT IMPORT SOAL"],[],
+  ["1","Di menu Pembuatan Soal, unduh format ini lalu isi satu baris untuk satu butir soal."],
+  ["2","Jenis Soal diisi: Pilihan Ganda, Isian Singkat, atau Uraian."],
+  ["3","Pilihan Ganda: isi Pilihan A sampai D, Kunci Jawaban cukup hurufnya (A/B/C/D)."],
+  ["4","Isian Singkat: Kunci Jawaban diisi jawaban yang benar. Uraian: Kunci Jawaban diisi pedoman penilaian."],
+  ["5","Skor boleh dikosongkan (otomatis 10, uraian 20). Tujuan Pembelajaran boleh dikosongkan, bisa dipilih lagi di aplikasi."],
+  ["6","Hapus tiga baris contoh sebelum diimpor (baris contoh juga otomatis dilewati aplikasi)."],
+  ["7","Simpan berkas (.xlsx/.xls/.csv), lalu di menu Pembuatan Soal ketuk Import Soal. Soal hasil import terbuka di editor — periksa dan edit judul, kelas, mata pelajaran, butir, kunci, dan skornya, lalu ketuk Simpan ke Bank Soal."],
+  ["8","Berkas bank soal Excel hasil unduhan aplikasi juga bisa diimpor kembali dengan tombol yang sama."]];
+ downloadExcel([{name:"Format Import Soal",rows:rows},{name:"Petunjuk",rows:petunjuk}],
+  "Format-Import-Soal.xlsx");
+}
+function readSheets(file,done){
+ var ext=(file.name.split(".").pop()||"").toLowerCase();
+ file.arrayBuffer().then(function(buf){
+  try{
+   if(ext==="csv"||ext==="txt"){done(null,[{name:"CSV",rows:parseCSV(new TextDecoder("utf-8").decode(buf))}]);return}
+   if(!window.XLSX){done("Pustaka Excel belum termuat. Periksa koneksi internet, atau simpan berkas sebagai CSV lalu impor lagi.");return}
+   var wb=XLSX.read(new Uint8Array(buf),{type:"array"});
+   done(null,wb.SheetNames.map(function(n){return{name:n,
+    rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:"",raw:false})}}));
+  }catch(e){done("Berkas tidak bisa dibaca. Pastikan berkasnya Excel (.xlsx/.xls) atau CSV dari format yang diunduh.")}
+ }).catch(function(){done("Berkas tidak bisa dibaca. Coba pilih berkasnya sekali lagi.")});
+}
+function normHead(c){return String(c==null?"":c).toLowerCase().replace(/[^a-z]/g,"")}
+function processImportSoal(sheets){
+ /* cari lembar yang punya kolom Pertanyaan (format import atau bank soal) */
+ var found=null;
+ for(var si=0;si<sheets.length&&!found;si++){
+  var rows=sheets[si].rows;
+  for(var i=0;i<Math.min(rows.length,10);i++){
+   var col={};
+   rows[i].forEach(function(c,j){
+    var h=normHead(c);
+    if(h==="jenissoal"||h==="jenisoal"||h==="tipe"||h==="tipesoal")col.tipe=j;
+    else if(h==="pertanyaan"||h==="soal"||h==="butirsoal")col.pertanyaan=j;
+    else if(h==="pilihana")col.pa=j;
+    else if(h==="pilihanb")col.pb=j;
+    else if(h==="pilihanc")col.pc=j;
+    else if(h==="pilihand")col.pd=j;
+    else if(h.indexOf("kunci")===0||h==="jawaban"||h==="pedomanjawaban")col.kunci=j;
+    else if(h==="skor"||h==="nilai"||h==="bobot")col.skor=j;
+    else if(h.indexOf("tujuanpembelajaran")>-1||h==="tp"||h==="tpterkait")col.tp=j;
+    else if(h==="judulpaket")col.judul=j;
+    else if(h==="kelas"||h==="rombel")col.kelas=j;
+    else if(h==="matapelajaran"||h==="mapel")col.mapel=j;
+    else if(h==="jenispaket"||h==="jenis")col.jenis=j;
+   });
+   if(col.pertanyaan!==undefined){found={rows:rows,headIdx:i,col:col};break}
+  }
+ }
+ if(!found)return{err:"Kolom Pertanyaan tidak ditemukan. Gunakan format import soal yang diunduh dari menu Pembuatan Soal, atau berkas bank soal Excel dari aplikasi ini."};
+ var rows=found.rows,col=found.col;
+ function cell(r,k){return col[k]===undefined?"":String(r[col[k]]==null?"":r[col[k]]).trim()}
+ var butir=[],contoh=0,invalid=[],meta={};
+ for(var r=found.headIdx+1;r<rows.length;r++){
+  var row=rows[r],baris=r+1;
+  var pertanyaan=cell(row,"pertanyaan");
+  var isi=row.filter(function(c){return String(c==null?"":c).trim()!==""});
+  if(!isi.length)continue;
+  /* baris kosong format (hanya nomor urut) dilewati diam-diam */
+  if(!pertanyaan&&!cell(row,"tipe")&&!cell(row,"pa")&&!cell(row,"kunci"))continue;
+  if(/^contoh/i.test(pertanyaan)||/\[contoh\]/i.test(cell(row,"judul"))){contoh++;continue}
+  if(!pertanyaan){invalid.push({baris:baris,alasan:"pertanyaan kosong"});continue}
+  var pilihan=[cell(row,"pa"),cell(row,"pb"),cell(row,"pc"),cell(row,"pd")];
+  var tipeRaw=cell(row,"tipe").toLowerCase();
+  var tipe="";
+  if(/pilihan|ganda|^pg$|multiple/.test(tipeRaw))tipe="Pilihan Ganda";
+  else if(/isian|singkat|melengkapi/.test(tipeRaw))tipe="Isian Singkat";
+  else if(/uraian|esai|essay|terbuka/.test(tipeRaw))tipe="Uraian";
+  else if(!tipeRaw)tipe=pilihan.some(function(x){return x})?"Pilihan Ganda":"Isian Singkat";
+  else{invalid.push({baris:baris,alasan:"jenis soal \""+cell(row,"tipe")+"\" tidak dikenal (isi Pilihan Ganda, Isian Singkat, atau Uraian)"});continue}
+  var kunci=cell(row,"kunci");
+  if(tipe==="Pilihan Ganda"){
+   var terisi=pilihan.filter(function(x){return x}).length;
+   if(terisi<2){invalid.push({baris:baris,alasan:"pilihan ganda minimal punya 2 pilihan jawaban terisi"});continue}
+   var huruf=kunci.toUpperCase().replace(/[^A-D]/g,"");
+   if(/^[A-D]$/.test(kunci.toUpperCase())){
+    if(!pilihan["ABCD".indexOf(kunci.toUpperCase())]){invalid.push({baris:baris,alasan:"kunci "+kunci.toUpperCase()+" menunjuk pilihan yang kosong"});continue}
+    kunci=kunci.toUpperCase();
+   }else if(kunci){
+    var cocok=-1;pilihan.forEach(function(x,j){if(x&&x.toLowerCase()===kunci.toLowerCase())cocok=j});
+    if(cocok<0){invalid.push({baris:baris,alasan:"kunci jawaban \""+kunci+"\" tidak cocok dengan pilihan A–D (tulis hurufnya saja, mis. B)"});continue}
+    kunci="ABCD"[cocok];
+   }
+  }
+  var skorRaw=cell(row,"skor"),skor=tipe==="Uraian"?20:10;
+  if(skorRaw!==""){
+   var sv=parseFloat(skorRaw.replace(",","."));
+   if(isNaN(sv)||sv<0||sv>1000){invalid.push({baris:baris,alasan:"skor \""+skorRaw+"\" tidak valid"});continue}
+   skor=Math.round(sv);
+  }
+  if(!meta.judul&&cell(row,"judul"))meta.judul=cell(row,"judul");
+  if(!meta.kelas&&KELAS.indexOf(cell(row,"kelas").toUpperCase().replace(/\s/g,""))>-1)meta.kelas=cell(row,"kelas").toUpperCase().replace(/\s/g,"");
+  if(!meta.mapel&&cell(row,"mapel"))meta.mapel=cell(row,"mapel");
+  if(!meta.jenis&&SOAL_JENIS.indexOf(cell(row,"jenis"))>-1)meta.jenis=cell(row,"jenis");
+  butir.push({id:soalId(),tipe:tipe,pertanyaan:pertanyaan,
+   pilihan:tipe==="Pilihan Ganda"?pilihan:["","","",""],kunci:kunci,skor:skor,tp:cell(row,"tp")});
+ }
+ return{butir:butir,contoh:contoh,invalid:invalid,meta:meta};
+}
+/* ===== IMPORT SOAL: Word (.docx), teks (.txt), dan tempel teks =====
+   Selain Excel/CSV di atas, guru bisa mengimpor soal dari berkas Word
+   .docx, berkas teks biasa, atau menempel teks soal dari Word/WhatsApp/AI.
+   Semua hasil import (termasuk Excel/CSV) ditampilkan dulu sebagai
+   pratinjau: butir bisa dihapus satu-satu, yang kunci/pilihannya belum
+   lengkap ditandai kuning, baris contoh dan soal dobel dilewati. Setelah
+   ketuk tombol masukkan, soal terbuka di editor untuk diedit judul,
+   kelas, mata pelajaran, TP, butir, kunci, dan skornya sebelum disimpan. */
+function templateSoalWord(){
+ downloadWord("Format Import Soal (Word)",[
+  {h:"Petunjuk — baca dulu, lalu hapus bagian ini sebelum diimpor",p:[
+   "- Tulis satu soal diawali nomor, contohnya 1. lalu pertanyaannya.",
+   "- Pilihan ganda: tulis pilihan a. b. c. d. di bawah soal, lalu baris Kunci: B (hurufnya saja, atau tulis jawaban lengkapnya).",
+   "- Isian singkat: soal tanpa pilihan, lalu baris Kunci: jawaban yang benar.",
+   "- Uraian: soal tanpa pilihan yang meminta penjelasan, lalu baris Pedoman: cara menilainya. Skor boleh ditambah dengan baris Skor: 20.",
+   "- Soal tanpa baris Kunci tetap bisa diimpor; di pratinjau akan ditandai kuning supaya dilengkapi di editor.",
+   "- Judul, Kelas, dan Mata Pelajaran boleh ditulis di baris paling atas seperti contoh di bawah.",
+   "- Setelah selesai, simpan berkas ini sebagai Word Document (.docx): File > Save As > Word Document. Berkas .doc lama tidak bisa dibaca aplikasi.",
+   "- Di menu Pembuatan Soal ketuk Import Soal, pilih berkas .docx ini, periksa pratinjaunya, lalu masukkan sebagai paket baru atau tambahkan ke paket yang dibuka. Tiga soal contoh di bawah otomatis dilewati aplikasi."]},
+  {h:"Contoh format (hapus atau ganti dengan soal Anda)",p:[
+   "Judul: Ulangan Harian IPAS Bab 3\nKelas: 4A\nMata Pelajaran: IPAS\n\n"+
+   "1. Contoh: Komponen ekosistem yang berupa makhluk hidup disebut ….\na. abiotik\nb. biotik\nc. mineral\nd. habitat\nKunci: B\n\n"+
+   "2. Contoh: Gabungan beberapa rantai makanan yang saling berhubungan disebut ….\nKunci: Jaring-jaring makanan\n\n"+
+   "3. Contoh: Jelaskan dua cara menjaga keseimbangan ekosistem di lingkungan sekolahmu!\nPedoman: Menyebut dua cara yang tepat, misalnya menanam tanaman dan tidak membuang sampah sembarangan.\nSkor: 20"]}
+ ],"Format-Import-Soal.doc");
+}
+function soalNormTeks(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+function soalButirWarn(b){
+ var w=[];
+ if(b.tipe==="Pilihan Ganda"){
+  var kosong=(b.pilihan||[]).filter(function(x){return !(x||"").trim()}).length;
+  if(kosong)w.push(kosong+" pilihan belum terisi");
+  if(!b.kunci||"ABCD".indexOf(b.kunci)<0)w.push("kunci belum lengkap");
+  else if(!(b.pilihan["ABCD".indexOf(b.kunci)]||"").trim())w.push("kunci menunjuk pilihan kosong");
+ }else if(!(b.kunci||"").trim())w.push(b.tipe==="Uraian"?"pedoman jawaban belum diisi":"kunci belum diisi");
+ return w;
+}
+/* pisahkan pilihan yang ditulis sebaris, mis. "a. merah b. biru c. hijau d. kuning" */
+function soalSplitInlinePilihan(s){
+ var re=/(?:^|\s)([A-Da-d])\s*[.)]\s+/g,m,pos=[];
+ while((m=re.exec(s))!==null)pos.push({huruf:m[1].toUpperCase(),awal:m.index,isiMulai:re.lastIndex});
+ var urut=pos.filter(function(p,i){return p.huruf==="ABCD"[i]});
+ if(urut.length<2||urut[0].huruf!=="A")return null;
+ var pilihan=["","","",""];
+ urut.forEach(function(p,i){
+  var akhir=i+1<urut.length?urut[i+1].awal:s.length;
+  pilihan["ABCD".indexOf(p.huruf)]=s.slice(p.isiMulai,akhir).trim();
+ });
+ return{sebelum:s.slice(0,urut[0].awal).trim(),pilihan:pilihan};
+}
+function parseSoalText(text){
+ var lines=String(text||"").replace(/\u00a0/g," ").replace(/\r\n?/g,"\n").split("\n");
+ var meta={},items=[],cur=null,sectionTipe="",kunciSection=false,kunciList=[];
+ function baruSoal(no,q){
+  cur={no:no||0,pertanyaan:"",pilihan:["","","",""],punyaPilihan:false,
+   kunciRaw:"",skorRaw:"",tp:"",tipeHint:sectionTipe,last:"q",lastPilihan:-1};
+  items.push(cur);
+  var inline=soalSplitInlinePilihan(q);
+  if(inline&&inline.sebelum){cur.pertanyaan=inline.sebelum;cur.pilihan=inline.pilihan;cur.punyaPilihan=true;cur.last="pilihan";cur.lastPilihan=3}
+  else cur.pertanyaan=q.trim();
+  return cur;
+ }
+ function catatKunciList(s){
+  var re=/(\d{1,3})\s*[.)]\s*([A-Da-d])(?=[\s,;]|$)/g,m,ada=false;
+  while((m=re.exec(s))!==null){kunciList.push({no:+m[1],kunci:m[2].toUpperCase()});ada=true}
+  if(ada)return true;
+  var satu=s.match(/^(\d{1,3})\s*[.)]\s*(.+)$/);
+  if(satu){kunciList.push({no:+satu[1],kunci:satu[2].trim()});return true}
+  return false;
+ }
+ lines.forEach(function(raw){
+  var line=raw.replace(/\*\*/g,"").replace(/__/g,"").replace(/^\s*>\s?/,"").trim();
+  if(!line)return;
+  line=line.replace(/^[-*•]\s+/,"");
+  var m;
+  /* judul bagian: Pilihan Ganda / Isian Singkat / Uraian */
+  m=line.match(/^(?:[IVX]+|[A-Z])?[.)]?\s*(?:soal\s+)?(pilihan ganda|isian singkat|isian|uraian|esai|essay)\b[^?]*$/i);
+  if(m&&line.length<70){
+   sectionTipe=/pilihan/i.test(m[1])?"Pilihan Ganda":/isian/i.test(m[1])?"Isian Singkat":"Uraian";
+   cur=null;kunciSection=false;return;
+  }
+  /* daftar kunci di akhir dokumen */
+  m=line.match(/^(?:kunci jawaban|kunci|jawaban)\s*[:=]\s*(.*)$/i);
+  if(m&&/\d{1,3}\s*[.)]\s*[A-Da-d](?=[\s,;]|$)/.test(m[1])&&m[1].replace(/\d{1,3}\s*[.)]\s*[A-Da-d]/g,"").replace(/[\s,;]/g,"")===""){
+   kunciSection=true;catatKunciList(m[1]);return;
+  }
+  if(/^(?:kunci jawaban|kunci)\s*:?\s*$/i.test(line)){kunciSection=true;return}
+  if(kunciSection){
+   if(catatKunciList(line))return;
+   if(cur&&!kunciList.length&&!/^\d{1,3}\s*[.)]/.test(line)){
+    /* ternyata kunci satu soal yang ditulis di baris berikutnya */
+    cur.kunciRaw=line;cur.last="kunci";kunciSection=false;return;
+   }
+   kunciSection=false; /* lanjut proses baris ini sebagai soal baru dsb. */
+  }
+  /* data paket di baris atas */
+  m=line.match(/^(judul|kelas|rombel|mata pelajaran|mapel|jenis|semester)\s*[:=]\s*(.+)$/i);
+  if(m){
+   var k=m[1].toLowerCase(),v=m[2].trim();
+   if(k==="judul"&&!meta.judul)meta.judul=v;
+   else if((k==="kelas"||k==="rombel")&&KELAS.indexOf(v.toUpperCase().replace(/\s/g,""))>-1)meta.kelas=v.toUpperCase().replace(/\s/g,"");
+   else if((k==="mata pelajaran"||k==="mapel")&&!meta.mapel)meta.mapel=v;
+   else if(k==="jenis"&&SOAL_JENIS.indexOf(v)>-1)meta.jenis=v;
+   return;
+  }
+  if(/^(nama|hari|tanggal|waktu|petunjuk|kerjakan|jawablah|berilah tanda|pilihlah)\b/i.test(line)&&!cur)return;
+  /* baris kunci / pedoman / skor / TP untuk soal yang sedang dibaca */
+  m=line.match(/^(?:kunci(?:\s*jawaban)?|jawaban(?:\s*benar)?|pedoman(?:\s*jawaban|\s*penilaian)?)\s*[:=]\s*(.+)$/i);
+  if(m&&cur){cur.kunciRaw=m[1].trim();cur.last="kunci";return}
+  m=line.match(/^skor\s*[:=]\s*(\d+(?:[.,]\d+)?)/i);
+  if(m&&cur){cur.skorRaw=m[1];return}
+  m=line.match(/^(?:tp|tujuan pembelajaran)\s*[:=]\s*(.+)$/i);
+  if(m&&cur){cur.tp=m[1].trim();cur.last="tp";return}
+  /* awal soal bernomor: 1. / 1) / Soal 1: */
+  m=line.match(/^(?:soal\s*(?:nomor|no\.?)?\s*)?(\d{1,3})\s*[.)]\s*(.+)$/i)
+    ||line.match(/^soal\s*(?:nomor|no\.?)?\s*(\d{1,3})\s*[:\-]\s*(.+)$/i);
+  if(m){baruSoal(+m[1],m[2]);return}
+  /* pilihan jawaban a-d / A-D */
+  m=line.match(/^\(?([A-Da-d])\s*[.)]\s*(.+)$/);
+  if(m&&cur){
+   var inline=soalSplitInlinePilihan(line);
+   if(inline){
+    inline.pilihan.forEach(function(x,j){if(x)cur.pilihan[j]=x});
+    cur.punyaPilihan=true;cur.last="pilihan";cur.lastPilihan=3;return;
+   }
+   var idx="ABCD".indexOf(m[1].toUpperCase());
+   cur.pilihan[idx]=m[2].trim();cur.punyaPilihan=true;cur.last="pilihan";cur.lastPilihan=idx;return;
+  }
+  if(!cur){
+   /* soal tanpa nomor: baris pertanyaan pertama */
+   if(/\?|\.{3,}|…|_{3,}/.test(line))baruSoal(0,line);
+   return;
+  }
+  /* baris lanjutan: menempel ke pertanyaan / pilihan terakhir / kunci */
+  var inline2=soalSplitInlinePilihan(line);
+  if(inline2&&!inline2.sebelum){
+   inline2.pilihan.forEach(function(x,j){if(x)cur.pilihan[j]=x});
+   cur.punyaPilihan=true;cur.last="pilihan";cur.lastPilihan=3;return;
+  }
+  if(cur.last==="pilihan"&&cur.lastPilihan>=0)cur.pilihan[cur.lastPilihan]+=" "+line;
+  else if(cur.last==="kunci")cur.kunciRaw+=" "+line;
+  else if(cur.last==="tp")cur.tp+=" "+line;
+  else cur.pertanyaan+=" "+line;
+ });
+ /* terapkan daftar kunci akhir ke soal bernomor sama yang belum berkunci */
+ kunciList.forEach(function(kl){
+  var target=null;
+  items.forEach(function(it){if(!target&&it.no===kl.no&&!it.kunciRaw)target=it});
+  if(target)target.kunciRaw=kl.kunci;
+ });
+ var butir=[],contoh=0,invalid=[];
+ items.forEach(function(it,i){
+  var pertanyaan=it.pertanyaan.replace(/\s+/g," ").trim();
+  if(/^contoh\b/i.test(pertanyaan)||/\[contoh\]/i.test(pertanyaan)){contoh++;return}
+  if(!pertanyaan){invalid.push({baris:it.no||i+1,alasan:"pertanyaan kosong"});return}
+  var pilihan=it.pilihan.map(function(x){return x.replace(/\s+/g," ").trim()});
+  var tipe=it.punyaPilihan?"Pilihan Ganda":(it.tipeHint||
+   (/^(jelaskan|sebutkan|uraikan|mengapa|bagaimana|ceritakan|tuliskan|buatlah|bandingkan|menurutmu)\b/i.test(pertanyaan)
+    ?"Uraian":"Isian Singkat"));
+  var kunci=(it.kunciRaw||"").trim();
+  if(tipe==="Pilihan Ganda"&&kunci){
+   var km=kunci.match(/^\(?([A-Da-d])\s*[.)]?\s*(.*)$/);
+   if(km&&(!km[2]||soalNormTeks(km[2])===soalNormTeks(pilihan["ABCD".indexOf(km[1].toUpperCase())]))){
+    kunci=pilihan["ABCD".indexOf(km[1].toUpperCase())]?km[1].toUpperCase():"";
+   }else{
+    var cocok=-1;
+    pilihan.forEach(function(x,j){if(x&&soalNormTeks(x)===soalNormTeks(kunci))cocok=j});
+    kunci=cocok>=0?"ABCD"[cocok]:""; /* belum cocok: ditandai perlu dilengkapi */
+   }
+  }
+  var skor=tipe==="Uraian"?20:10;
+  if(it.skorRaw){var sv=parseFloat(it.skorRaw.replace(",","."));
+   if(!isNaN(sv)&&sv>=0&&sv<=1000)skor=Math.round(sv)}
+  butir.push({id:soalId(),tipe:tipe,pertanyaan:pertanyaan,
+   pilihan:tipe==="Pilihan Ganda"?pilihan:["","","",""],kunci:kunci,skor:skor,tp:it.tp||""});
+ });
+ return{butir:butir,contoh:contoh,invalid:invalid,meta:meta};
+}
+function soalXmlUnescape(s){
+ return String(s).replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
+  .replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n)})
+  .replace(/&amp;/g,"&");
+}
+/* teks dari word/document.xml; penomoran otomatis Word (1. / a.) dipulihkan
+   dari word/numbering.xml supaya soal dan pilihan tetap terbaca parser */
+function docxXmlToText(docXml,numXml){
+ var fmt={}; /* "numId:ilvl" -> decimal/lowerLetter/dsb. */
+ if(numXml){
+  var absFmt={};
+  numXml.split(/<w:abstractNum[\s>]/).slice(1).forEach(function(seg){
+   var id=(seg.match(/w:abstractNumId="(\d+)"/)||[])[1];if(id===undefined)return;
+   seg.split(/<w:lvl[\s>]/).slice(1).forEach(function(lv){
+    var il=(lv.match(/w:ilvl="(\d+)"/)||[])[1];
+    var f=(lv.match(/<w:numFmt w:val="([^"]+)"/)||[])[1];
+    if(il!==undefined&&f)absFmt[id+":"+il]=f;
+   });
+  });
+  numXml.split(/<w:num[\s>]/).slice(1).forEach(function(seg){
+   var nid=(seg.match(/w:numId="(\d+)"/)||[])[1];
+   var aid=(seg.match(/<w:abstractNumId w:val="(\d+)"/)||[])[1];
+   if(nid===undefined||aid===undefined)return;
+   for(var il=0;il<4;il++)if(absFmt[aid+":"+il])fmt[nid+":"+il]=absFmt[aid+":"+il];
+  });
+ }
+ var counter={};
+ return docXml.split(/<\/w:p>/).map(function(para){
+  var teks=soalXmlUnescape(para.replace(/<w:tab[^>]*\/>/g," ").replace(/<w:br[^>]*\/>/g,"\n")
+   .replace(/<[^>]+>/g,"")).trim();
+  if(!teks)return "";
+  var numPr=para.match(/<w:numPr>([\s\S]*?)<\/w:numPr>/);
+  if(numPr&&!/^\d{1,3}\s*[.)]|^[A-Da-d]\s*[.)]/.test(teks)){
+   var nid=(numPr[1].match(/<w:numId w:val="(\d+)"/)||[])[1];
+   var ilvl=(numPr[1].match(/<w:ilvl w:val="(\d+)"/)||[])[1]||"0";
+   var f=fmt[nid+":"+ilvl]||"decimal";
+   var key=nid+":"+ilvl;
+   counter[key]=(counter[key]||0)+1;
+   if(/letter/i.test(f)){
+    if(counter[key]>4)counter[key]=1;
+    teks="abcd"[counter[key]-1]+". "+teks;
+   }else if(f!=="bullet"&&f!=="none"){
+    teks=counter[key]+". "+teks;
+    Object.keys(counter).forEach(function(k){if(k!==key&&/letter/i.test(fmt[k]||""))counter[k]=0});
+   }
+  }
+  return teks;
+ }).filter(function(x){return x}).join("\n");
+}
+function readDocxText(file,done){
+ file.arrayBuffer().then(function(buf){
+  var bytes=new Uint8Array(buf);
+  var isZip=bytes.length>2&&bytes[0]===0x50&&bytes[1]===0x4b; /* PK */
+  if(!isZip){
+   var awal=new TextDecoder("utf-8").decode(bytes.slice(0,512));
+   if(/<html|<!doctype/i.test(awal)){
+    /* berkas .doc hasil unduhan aplikasi (HTML) yang belum disimpan ulang */
+    var teks=new TextDecoder("utf-8").decode(buf)
+     .replace(/<br\s*\/?>/gi,"\n").replace(/<\/p>/gi,"\n").replace(/<[^>]+>/g," ");
+    done(null,soalXmlUnescape(teks));return;
+   }
+   done("Berkas .doc lama tidak bisa dibaca aplikasi. Buka di Word, simpan sebagai Word Document (.docx) lewat File > Save As, lalu impor berkas .docx-nya.");
+   return;
+  }
+  if(!window.JSZip){done("Pustaka Word belum termuat. Periksa koneksi internet, lalu coba lagi, atau tempel teks soalnya langsung di kotak tempel.");return}
+  JSZip.loadAsync(buf).then(function(zip){
+   var doc=zip.file("word/document.xml");
+   if(!doc){done("Berkas Word ini tidak terbaca isinya. Pastikan berkasnya .docx dari Word, lalu coba lagi.");return}
+   var num=zip.file("word/numbering.xml");
+   Promise.all([doc.async("string"),num?num.async("string"):Promise.resolve("")])
+    .then(function(parts){done(null,docxXmlToText(parts[0],parts[1]))})
+    .catch(function(){done("Berkas Word tidak bisa dibaca. Coba simpan ulang sebagai .docx, lalu impor lagi.")});
+  }).catch(function(){done("Berkas Word tidak bisa dibaca. Pastikan berkasnya .docx dari Word, bukan .doc lama.")});
+ }).catch(function(){done("Berkas tidak bisa dibaca. Coba pilih berkasnya sekali lagi.")});
+}
+function soalImportGagal(msg){
+ state.soalImportPreview=null;state.soalImportMsg=msg;state.soalImportErr=true;
+ go("soal");toast("Import soal belum berhasil");
+}
+function showSoalPreview(res,mode,sumber){
+ if(res.err){soalImportGagal(res.err);return}
+ if(mode==="tambah"&&state.soalDraft)soalSync();
+ var sudah={};
+ if(mode==="tambah"&&state.soalDraft)
+  state.soalDraft.butir.forEach(function(b){sudah[soalNormTeks(b.pertanyaan)]=true});
+ var bersih=[],dobel=0;
+ res.butir.forEach(function(b){
+  var k=soalNormTeks(b.pertanyaan);
+  if(k&&sudah[k]){dobel++;return}
+  sudah[k]=true;bersih.push(b);
+ });
+ if(!bersih.length){
+  soalImportGagal("Tidak ada butir soal yang bisa diimpor dari "+sumber+"."
+   +(res.contoh?" "+res.contoh+" soal contoh dilewati.":"")
+   +(dobel?" "+dobel+" soal dobel dilewati.":"")
+   +(res.invalid&&res.invalid.length?" Baris tidak valid: "+res.invalid.map(function(x){return "baris "+x.baris+" ("+x.alasan+")"}).join("; ")+"."
+     :" Periksa lagi isinya: soal diawali nomor (1. 2. …), pilihan a. b. c. d., kunci ditulis \"Kunci: B\"."));
+  return;
+ }
+ state.soalImportPreview={mode:mode,sumber:sumber,butir:bersih,
+  contoh:res.contoh||0,dobel:dobel,invalid:res.invalid||[],meta:res.meta||{}};
+ var kurang=bersih.filter(function(b){return soalButirWarn(b).length}).length;
+ state.soalImportMsg="Pratinjau import dari "+sumber+": "+bersih.length+" butir soal terbaca. "
+  +"Periksa daftarnya di bawah, hapus butir yang tidak perlu, lalu ketuk tombol masukkan."
+  +(kurang?" "+kurang+" butir ditandai kuning karena kunci/pilihannya belum lengkap — tetap bisa dimasukkan dan dilengkapi di editor.":"")
+  +(res.contoh?" "+res.contoh+" soal contoh dilewati.":"")
+  +(dobel?" "+dobel+" soal dobel dilewati.":"")
+  +((res.invalid&&res.invalid.length)?" "+res.invalid.length+" baris tidak valid dilewati: "
+    +res.invalid.map(function(x){return "baris "+x.baris+" ("+x.alasan+")"}).join("; ")+".":"");
+ state.soalImportErr=false;
+ go("soal");toast("Pratinjau import soal siap diperiksa");
+}
+function soalPreviewHapus(i){
+ var p=state.soalImportPreview;if(!p)return;
+ if(p.mode==="tambah"&&state.soalDraft)soalSync();
+ p.butir.splice(i,1);
+ if(!p.butir.length){state.soalImportPreview=null;
+  state.soalImportMsg="Semua butir pratinjau dihapus, import dibatalkan.";state.soalImportErr=false}
+ go("soal");
+}
+function soalPreviewBatal(){
+ if(state.soalImportPreview&&state.soalImportPreview.mode==="tambah"&&state.soalDraft)soalSync();
+ state.soalImportPreview=null;
+ state.soalImportMsg="Import dibatalkan, tidak ada soal yang dimasukkan.";state.soalImportErr=false;
+ go("soal");
+}
+function soalPreviewMasukkan(){
+ var p=state.soalImportPreview;if(!p||!p.butir.length)return;
+ var catatan="";
+ if(p.mode==="tambah"&&state.soalDraft){
+  soalSync();
+  var d=state.soalDraft;
+  d.butir=d.butir.filter(function(b){return (b.pertanyaan||"").trim()});
+  d.butir=d.butir.concat(p.butir);
+ }else{
+  var d2=blankPaket();
+  d2.butir=p.butir;
+  d2.judul=p.meta.judul||p.sumber.replace(/\.(xlsx|xls|csv|txt|docx|doc)$/i,"").replace(/[-_]+/g," ");
+  if(p.meta.jenis)d2.jenis=p.meta.jenis;
+  var mauKelas=p.meta.kelas||d2.kelas,mauMapel=p.meta.mapel||d2.mapel;
+  if(canAccessPaket({kelas:mauKelas,mapel:mauMapel})){d2.kelas=mauKelas;d2.mapel=mauMapel}
+  else catatan=" Kelas/mata pelajaran di berkas ("+mauKelas+" — "+mauMapel+") di luar akses Anda, jadi paket dibuka sebagai kelas "+d2.kelas+" — "+d2.mapel+"; sesuaikan di editor bila perlu.";
+  state.soalDraft=d2;
+ }
+ var tanpaKunci=p.butir.filter(function(b){return soalButirWarn(b).length}).length;
+ state.soalImportMsg="Import selesai: "+p.butir.length+" butir soal masuk dari "+p.sumber+". Periksa dan edit judul, kelas, mata pelajaran, butir, kunci, dan skornya di bawah, lalu ketuk Simpan ke Bank Soal."
+  +(p.contoh?" "+p.contoh+" soal contoh dilewati.":"")
+  +(p.dobel?" "+p.dobel+" soal dobel dilewati.":"")
+  +(tanpaKunci?" "+tanpaKunci+" butir kunci/pilihannya belum lengkap, lengkapi di editor.":"")
+  +(p.invalid.length?" "+p.invalid.length+" baris tidak valid dilewati: "+p.invalid.map(function(x){return "baris "+x.baris+" ("+x.alasan+")"}).join("; ")+".":"")
+  +catatan;
+ state.soalImportErr=false;state.soalImportPreview=null;state.soalImpTeks="";
+ go("soal");toast("Import soal berhasil, silakan diedit");
+}
+function importSoalFile(file,mode){
+ var ext=(file.name.split(".").pop()||"").toLowerCase();
+ if(mode==="tambah"&&state.soalDraft)soalSync();
+ if(ext==="docx"||ext==="doc"){
+  readDocxText(file,function(err,teks){
+   if(err){soalImportGagal(err);return}
+   showSoalPreview(parseSoalText(teks),mode,file.name);
+  });
+  return;
+ }
+ if(ext==="txt"){
+  file.text().then(function(teks){
+   var kepala=teks.split(/\r?\n/).slice(0,10).join("\n");
+   if(/pertanyaan/i.test(kepala)&&/pilihan/i.test(kepala)&&/[,;]/.test(kepala)){
+    showSoalPreview(processImportSoal([{name:"CSV",rows:parseCSV(teks)}]),mode,file.name);
+   }else showSoalPreview(parseSoalText(teks),mode,file.name);
+  }).catch(function(){soalImportGagal("Berkas teks tidak bisa dibaca. Coba pilih berkasnya sekali lagi.")});
+  return;
+ }
+ if(ext==="xlsx"||ext==="xls"||ext==="csv"){
+  readSheets(file,function(err,sheets){
+   if(err){soalImportGagal(err);return}
+   var res=processImportSoal(sheets);
+   if(res.err){soalImportGagal(res.err);return}
+   showSoalPreview(res,mode,file.name);
+  });
+  return;
+ }
+ soalImportGagal("Jenis berkas ."+ext+" belum didukung. Gunakan Excel (.xlsx/.xls), CSV, Word (.docx), atau teks (.txt).");
+}
+function importSoalTeks(mode){
+ var ta=document.getElementById("soalImpTeks");
+ var teks=ta?ta.value:(state.soalImpTeks||"");
+ state.soalImpTeks=teks;
+ if(!teks.trim()){toast("Tempel teks soalnya dulu ya");return}
+ showSoalPreview(parseSoalText(teks),mode,"teks yang ditempel");
+}
+function soalPreviewHtml(mode){
+ var p=state.soalImportPreview;
+ if(!p||p.mode!==mode)return "";
+ var tambah=mode==="tambah";
+ return '<div style="margin-top:14px;border:1.5px solid var(--line);border-radius:14px;padding:14px;background:#fbfdfb">'
+ +'<h3 style="margin-top:0">👀 Pratinjau Import — '+p.butir.length+' butir dari '+esc(p.sumber)+'</h3>'
+ +'<p class="mut" style="margin-top:0">Butir bertanda kuning kunci/pilihannya belum lengkap; tetap bisa dimasukkan dan dilengkapi di editor. Hapus butir yang tidak perlu sebelum dimasukkan.</p>'
+ +p.butir.map(function(b,i){
+   var warn=soalButirWarn(b);
+   return '<div class="soal-item'+(warn.length?" warn-item":"")+'">'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="flex:1">'+(i+1)+'. '+esc(b.pertanyaan)+'</b>'
+   +'<span class="pill blue">'+esc(b.tipe)+'</span><span class="pill">skor '+(+b.skor||0)+'</span>'
+   +'<button class="btn ghost" onclick="soalPreviewHapus('+i+')">Hapus</button></div>'
+   +(b.tipe==="Pilihan Ganda"
+     ?'<p class="mut" style="margin:8px 0 0">'+[0,1,2,3].map(function(j){
+        return "ABCD"[j]+". "+esc(b.pilihan[j]||"—")+(b.kunci==="ABCD"[j]?" ✓":"")}).join(" &nbsp;•&nbsp; ")+'</p>'
+       +'<p class="mut" style="margin:4px 0 0">Kunci: <b>'+esc(b.kunci||"belum diisi")+'</b></p>'
+     :'<p class="mut" style="margin:8px 0 0">'+(b.tipe==="Uraian"?"Pedoman":"Kunci")+': <b>'+esc(b.kunci||"belum diisi")+'</b></p>')
+   +(warn.length?'<p style="margin:6px 0 0;color:#7a5b00;font-weight:700;font-size:.85rem">⚠️ Perlu dilengkapi: '+esc(warn.join(", "))+'</p>':"")
+   +'</div>'}).join("")
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+ +'<button class="btn small" onclick="soalPreviewMasukkan()">✅ '+(tambah?"Tambahkan ke Paket Ini":"Masukkan sebagai Paket Baru")+'</button>'
+ +'<button class="btn ghost" onclick="soalPreviewBatal()">Batalkan Import</button></div></div>';
+}
+function soalImportPanel(mode){
+ var tambah=mode==="tambah";
+ return '<div class="card" style="margin-bottom:14px"><h3>⬆️ Import Soal</h3>'
+ +'<div class="steps"><div class="step"><b>1. Siapkan soal</b>Unduh format Excel/Word, atau pakai berkas soal yang sudah ada.</div>'
+ +'<div class="step"><b>2. Isi soal</b>Excel: satu baris satu butir. Word/teks: soal bernomor, pilihan a–d, baris Kunci: B.</div>'
+ +'<div class="step"><b>3. Import / tempel</b>Pilih berkas .xlsx, .xls, .csv, .docx, atau .txt — atau tempel teks soal dari Word/WhatsApp/AI.</div>'
+ +'<div class="step"><b>4. Pratinjau, edit, simpan</b>Periksa pratinjau, masukkan '+(tambah?"ke paket ini":"sebagai paket baru")+', edit di editor, lalu simpan ke bank soal.</div></div>'
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+ +'<button class="btn small excel" onclick="templateSoal()">⬇️ Unduh Format Excel</button>'
+ +'<button class="btn small word" onclick="templateSoalWord()">⬇️ Unduh Format Word</button>'
+ +'<button class="btn small" id="soalImpBtn">⬆️ '+(tambah?"Import Soal ke Paket Ini":"Import Soal sebagai Paket Baru")+'</button>'
+ +'<input type="file" id="soalImpFile" accept=".xlsx,.xls,.csv,.txt,.docx,.doc" style="display:none"></div>'
+ +'<label class="f">Atau tempel teks soal di sini (dari Word, WhatsApp, atau AI)</label>'
+ +'<textarea id="soalImpTeks" style="min-height:130px" placeholder="1. Komponen ekosistem yang berupa makhluk hidup disebut ….&#10;a. abiotik&#10;b. biotik&#10;c. mineral&#10;d. habitat&#10;Kunci: B&#10;&#10;2. Gabungan beberapa rantai makanan disebut ….&#10;Kunci: Jaring-jaring makanan">'+esc(state.soalImpTeks||"")+'</textarea>'
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+ +'<button class="btn small" onclick="importSoalTeks(\''+mode+'\')">👀 Pratinjau Teks yang Ditempel</button></div>'
+ +'<p class="mut" style="margin:10px 2px 0">Berkas bank soal Excel hasil unduhan aplikasi ini juga bisa diimpor kembali. Berkas .doc lama simpan dulu sebagai .docx di Word. Soal contoh dan soal dobel dilewati, baris yang tidak valid dilaporkan, dan semua hasil import diperiksa dulu di pratinjau sebelum dimasukkan.</p>'
+ +'<div class="result '+(state.soalImportMsg?(state.soalImportErr?"err":"ok"):"")+'">'+esc(state.soalImportMsg)+'</div>'
+ +soalPreviewHtml(mode)+'</div>';
+}
+function bindSoalImport(mode){
+ var f=document.getElementById("soalImpFile"),b=document.getElementById("soalImpBtn");
+ if(f&&b){
+  b.onclick=function(){f.click()};
+  f.onchange=function(){if(f.files.length){toast("Membaca berkas "+f.files[0].name+"…");importSoalFile(f.files[0],mode)}};
+ }
+ var ta=document.getElementById("soalImpTeks");
+ if(ta)ta.oninput=function(){state.soalImpTeks=ta.value};
+}
+
 /* login */
 document.getElementById("rombel").innerHTML=KELAS.map(function(k){return "<option"+(k===state.rombel?" selected":"")+">"+k+"</option>"}).join("");
 document.querySelectorAll(".role").forEach(function(b){b.onclick=function(){
@@ -1064,7 +1782,7 @@ function buildNav(){
 }
 function go(v){state.view=v;buildNav();VIEWS[v]();
  var item=DL_LIST.find(function(x){return x[0]===v});
- if(item&&v!=="siswa"&&v!=="nilai"&&v!=="tujuan"){
+ if(item&&v!=="siswa"&&v!=="nilai"&&v!=="tujuan"&&v!=="soal"){
   var bar=document.createElement("div");bar.className="card dlbar";
   bar.innerHTML='<span class="mut">Simpan data ini sebagai berkas <b>'+item[2]+'</b> ('+item[3].toLowerCase()+').</span>'
    +'<button class="btn small '+(item[2]==="Word"?"word":"excel")+'" onclick="dlDataset(\''+v+'\')">⬇️ Unduh '+item[2]+'</button>'
@@ -1096,7 +1814,7 @@ dashboard:function(){
  +'<div class="card"><h3>Agenda terdekat</h3><ul class="clean">'+agenda.map(function(a){return "<li><b>"+a.judul+"</b><br><span class='mut'>"+a.tgl+" • "+a.ket+"</span></li>"}).join("")+"</ul></div>"
  +'<div class="card"><h3>Pengumuman</h3><ul class="clean">'+pengumuman.map(function(p){return "<li><b>"+p.judul+"</b><br><span class='mut'>"+p.isi+"</span></li>"}).join("")+"</ul></div>"
  +'<div class="card"><h3>Akses cepat</h3><div style="display:flex;gap:8px;flex-wrap:wrap">'
- +[["absen","✅ Absen hari ini"],["jurnal","📓 Isi jurnal"],["tujuan","🎯 Tujuan pembelajaran"],["nilai","📊 Lihat nilai"],["cepat","⚡ Catatan cepat"]].map(function(x){return '<button class="btn ghost" onclick="go(\''+x[0]+'\')">'+x[1]+"</button>"}).join("")
+ +[["absen","✅ Absen hari ini"],["jurnal","📓 Isi jurnal"],["tujuan","🎯 Tujuan pembelajaran"],["soal","❓ Buat soal"],["nilai","📊 Lihat nilai"],["cepat","⚡ Catatan cepat"]].map(function(x){return '<button class="btn ghost" onclick="go(\''+x[0]+'\')">'+x[1]+"</button>"}).join("")
  +"</div><p class='mut' style='margin-top:12px'>Semua menu di samping bisa dibuka dan dicoba.</p></div></div>";
 },
 siswa:function(){
@@ -1324,6 +2042,123 @@ tugas:function(){
  render();
  document.getElementById("tadd").onclick=function(){var j=document.getElementById("tj").value.trim();if(!j){toast("Tulis judul tugasnya dulu ya");return}
   tugas.unshift({judul:j,kelas:state.rombel,tempo:document.getElementById("tt").value.trim()||"—",status:"Berlangsung"});render();toast("Tugas tersimpan")};
+},
+soal:function(){
+ var main=document.getElementById("main");
+ /* ===== EDITOR PAKET SOAL ===== */
+ if(state.soalDraft){
+  var d=state.soalDraft,grade=soalGrade(d),tps=tpList(d.mapel,grade);
+  var kelasOpts=fullAccess()?KELAS:myRombelList();
+  var mapelOpts=state.role==="Guru Mapel"?[state.mapel]:TP_ORDER;
+  main.innerHTML=head(d.judul?"Ubah Paket Soal":"Buat Paket Soal",
+   "Susun soal ulangan atau PR untuk kelas "+d.kelas+" — "+d.mapel+", kaitkan dengan Tujuan Pembelajaran Kurikulum Merdeka, lalu simpan ke bank soal.")
+  +'<div class="card"><h3>Data paket soal</h3><div class="grid g2">'
+  +'<div><label class="f">Judul paket soal</label><input type="text" data-sf="judul" value="'+esc(d.judul)+'" placeholder="Contoh: Ulangan Harian IPAS Bab 3"></div>'
+  +'<div><label class="f">Jenis</label><select data-sf="jenis">'+SOAL_JENIS.map(function(j){return "<option"+(j===d.jenis?" selected":"")+">"+j+"</option>"}).join("")+"</select></div>"
+  +'<div><label class="f">Kelas / rombel</label><select id="soalKelas">'+kelasOpts.map(function(k){return "<option"+(k===d.kelas?" selected":"")+">"+k+"</option>"}).join("")+"</select>"
+  +(fullAccess()?"":'<p class="mut" style="margin:6px 2px 0">Guru hanya membuat soal untuk kelas yang diampu.</p>')+"</div>"
+  +'<div><label class="f">Mata pelajaran</label><select id="soalMapel">'+mapelOpts.map(function(m){return "<option"+(m===d.mapel?" selected":"")+">"+m+"</option>"}).join("")+"</select>"
+  +(state.role==="Guru Mapel"?'<p class="mut" style="margin:6px 2px 0">Sesuai mata pelajaran yang Anda ampu.</p>':"")+"</div>"
+  +'<div><label class="f">Semester</label><select data-sf="semester">'+["Ganjil","Genap"].map(function(x){return "<option"+(x===d.semester?" selected":"")+">"+x+"</option>"}).join("")+"</select></div>"
+  +'<div><label class="f">Tanggal pelaksanaan</label><input type="date" data-sf="tanggal" value="'+esc(d.tanggal||"")+'"></div>'
+  +'<div><label class="f">Waktu pengerjaan</label><input type="text" data-sf="waktu" value="'+esc(d.waktu||"")+'" placeholder="Contoh: 35 menit"></div>'
+  +'<div><label class="f">Total skor (otomatis)</label><input type="text" value="'+soalTotal(d)+' dari '+d.butir.length+' butir" disabled></div>'
+  +"</div>"
+  +'<label class="f">Petunjuk pengerjaan</label><textarea data-sf="petunjuk">'+esc(d.petunjuk||"")+"</textarea>"
+  +'<label class="f">Tujuan Pembelajaran terkait — '+esc(d.mapel)+' kelas '+grade+' (Fase '+tpFase(grade)+', Kurikulum Merdeka)</label>'
+  +(tps.length?tps.map(function(t){var v=tpText(d.mapel,grade,t);
+     return '<label class="tp-check"><input type="checkbox" class="soalTpCheck" value="'+esc(v)+'"'+((d.tp||[]).indexOf(v)>=0?" checked":"")+'><span><span class="pill">'+esc(t[0])+'</span> Peserta didik mampu '+esc(t[1])+'.</span></label>'}).join("")
+    :'<p class="mut">Belum ada TP untuk pilihan ini.</p>')
+  +"</div>"
+  +'<div style="margin-top:14px">'+soalImportPanel("tambah")+'</div>'
+  +'<div class="card" style="margin-top:14px"><h3>Butir soal ('+d.butir.length+' butir • total skor '+soalTotal(d)+')</h3>'
+  +d.butir.map(function(b,i){
+    var tpOpts=(d.tp&&d.tp.length?d.tp:tps.map(function(t){return tpText(d.mapel,grade,t)}));
+    return '<div class="soal-item"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<b style="flex:1">Soal '+(i+1)+'</b><span class="pill blue">'+esc(b.tipe)+'</span>'
+    +'<span class="ops">'
+    +'<button class="btn ghost" onclick="soalButirOp(\'naik\','+i+')" title="Naikkan urutan">⬆️</button>'
+    +'<button class="btn ghost" onclick="soalButirOp(\'turun\','+i+')" title="Turunkan urutan">⬇️</button>'
+    +'<button class="btn ghost" onclick="soalButirOp(\'duplikat\','+i+')">Duplikat</button>'
+    +'<button class="btn ghost" onclick="soalButirOp(\'hapus\','+i+')">Hapus</button></span></div>'
+    +'<div class="grid g3"><div><label class="f">Jenis soal</label><select data-bf="tipe" data-i="'+i+'" class="soalTipe">'
+    +SOAL_TIPE.map(function(t){return "<option"+(t===b.tipe?" selected":"")+">"+t+"</option>"}).join("")+"</select></div>"
+    +'<div><label class="f">Skor</label><input type="number" min="0" step="1" data-bf="skor" data-i="'+i+'" value="'+(+b.skor||0)+'"></div>'
+    +'<div><label class="f">TP terkait butir ini</label><select data-bf="tp" data-i="'+i+'"><option value="">— mengikuti TP paket —</option>'
+    +tpOpts.map(function(v){return '<option value="'+esc(v)+'"'+(b.tp===v?" selected":"")+">"+esc(v.length>90?v.slice(0,90)+"…":v)+"</option>"}).join("")+"</select></div></div>"
+    +'<label class="f">Pertanyaan</label><textarea data-bf="pertanyaan" data-i="'+i+'" placeholder="Tulis pertanyaan soal di sini…">'+esc(b.pertanyaan)+"</textarea>"
+    +(b.tipe==="Pilihan Ganda"
+      ?'<div class="grid g2">'+[0,1,2,3].map(function(j){
+         return '<div><label class="f">Pilihan '+"ABCD"[j]+'</label><input type="text" data-pf="'+j+'" data-i="'+i+'" value="'+esc(b.pilihan[j]||"")+'"></div>'}).join("")+"</div>"
+       +'<label class="f">Kunci jawaban</label><select data-bf="kunci" data-i="'+i+'">'
+       +'<option value=""'+(!b.kunci?" selected":"")+'>— belum diisi —</option>'
+       +["A","B","C","D"].map(function(x){return "<option"+(x===b.kunci?" selected":"")+">"+x+"</option>"}).join("")+"</select>"
+      :'<label class="f">'+(b.tipe==="Uraian"?"Pedoman jawaban":"Kunci jawaban")+'</label>'
+       +'<textarea data-bf="kunci" data-i="'+i+'" placeholder="'+(b.tipe==="Uraian"?"Tulis pedoman penilaian jawaban siswa…":"Tulis jawaban yang benar…")+'">'+esc(b.kunci||"")+"</textarea>")
+    +"</div>"}).join("")
+  +'<button class="btn ghost" onclick="soalButirOp(\'tambah\',0)">+ Tambah Butir Soal</button>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">'
+  +'<button class="btn small" onclick="soalSimpan()">💾 Simpan ke Bank Soal</button>'
+  +'<button class="btn ghost" onclick="soalBatal()">Batal</button></div>'
+  +'<p class="mut" style="margin-top:12px">Setelah tersimpan, lembar soal Word (tanpa kunci), kunci jawaban Word terpisah, dan bank soal Excel bisa diunduh dari daftar paket soal.</p></div>';
+  document.getElementById("soalKelas").onchange=function(){soalSync();state.soalDraft.kelas=this.value;state.soalDraft.tp=[];go("soal")};
+  document.getElementById("soalMapel").onchange=function(){soalSync();state.soalDraft.mapel=this.value;state.soalDraft.tp=[];go("soal")};
+  bindSoalImport("tambah");
+  document.querySelectorAll(".soalTipe").forEach(function(sel){sel.onchange=function(){
+   soalSync();var b=state.soalDraft.butir[+sel.dataset.i];
+   if(sel.value==="Pilihan Ganda"&&["A","B","C","D"].indexOf(b.kunci)<0)b.kunci="A";
+   if(sel.value!=="Pilihan Ganda"&&["A","B","C","D"].indexOf(b.kunci)>=0)b.kunci="";
+   go("soal")}});
+  return;
+ }
+ /* ===== DAFTAR / BANK SOAL ===== */
+ var list=myPaketSoal();
+ var kelasOpts2=fullAccess()?KELAS:myRombelList();
+ main.innerHTML=head("Pembuatan Soal",
+  "Buat paket soal ulangan dan PR lengkap dengan kunci jawaban, tersimpan di bank soal data bersama. "+scopeLead())
+ +'<div class="toolbar"><input type="text" id="soalQ" placeholder="Cari judul paket soal…" value="'+esc(state.soalQ)+'">'
+ +'<select id="soalFKelas"><option value="">Semua kelas</option>'+kelasOpts2.map(function(k){return '<option'+(k===state.soalFKelas?" selected":"")+">"+k+"</option>"}).join("")+"</select>"
+ +'<select id="soalFMapel"><option value="">Semua mata pelajaran</option>'+TP_ORDER.map(function(m){return '<option'+(m===state.soalFMapel?" selected":"")+">"+m+"</option>"}).join("")+"</select>"
+ +'<select id="soalFJenis"><option value="">Semua jenis</option>'+SOAL_JENIS.map(function(j){return '<option'+(j===state.soalFJenis?" selected":"")+">"+j+"</option>"}).join("")+"</select>"
+ +'<button class="btn small" onclick="soalBaru()">+ Buat Paket Soal</button></div>'
+ +'<div class="card" style="margin-bottom:14px"><div class="dlbar" style="margin-top:0">'
+ +'<span class="mut">'+list.length+' paket soal dalam akses Anda. Unduh seluruh bank soal sebagai Excel, atau unduh per paket di bawah.</span>'
+ +'<button class="btn small excel" onclick="dlBankSoalExcel()">⬇️ Bank Soal Excel</button>'
+ +'<button class="btn ghost" onclick="go(\'unduh\')">Semua Unduhan</button></div></div>'
+ +soalImportPanel("baru")
+ +'<div id="soalList"></div>';
+ function render(){
+  var q=state.soalQ.toLowerCase();
+  var rows=list.filter(function(p){
+   return (!q||p.judul.toLowerCase().indexOf(q)>-1)
+    &&(!state.soalFKelas||p.kelas===state.soalFKelas)
+    &&(!state.soalFMapel||p.mapel===state.soalFMapel)
+    &&(!state.soalFJenis||p.jenis===state.soalFJenis)});
+  document.getElementById("soalList").innerHTML=rows.length?rows.map(function(p){
+   var hitung={};(p.butir||[]).forEach(function(b){hitung[b.tipe]=(hitung[b.tipe]||0)+1});
+   return '<div class="card" style="margin-bottom:12px"><h3>'+esc(p.judul)
+    +(p.contoh?' <span class="pill warn">CONTOH</span>':"")+'</h3>'
+    +'<p style="margin:0 0 8px"><span class="pill blue">'+esc(p.jenis)+'</span> <span class="pill">Kelas '+esc(p.kelas)+'</span> '
+    +'<span class="pill">'+esc(p.mapel)+'</span> <span class="pill">Semester '+esc(p.semester)+'</span></p>'
+    +'<p class="mut" style="margin:0 0 10px">'+(p.butir||[]).length+' butir ('
+    +SOAL_TIPE.filter(function(t){return hitung[t]}).map(function(t){return hitung[t]+" "+t.toLowerCase()}).join(", ")
+    +') • total skor '+soalTotal(p)+(p.tanggal?" • "+esc(p.tanggal):"")+(p.waktu?" • "+esc(p.waktu):"")
+    +((p.tp&&p.tp.length)?"<br>TP terkait: "+p.tp.length+" tujuan pembelajaran":"")+'</p>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +'<button class="btn small" onclick="soalUbah(\''+p.id+'\')">✏️ Buka / Ubah</button>'
+    +'<button class="btn small word" onclick="dlSoalWord(\''+p.id+'\',false)">⬇️ Lembar Soal Word</button>'
+    +'<button class="btn small word" onclick="dlSoalWord(\''+p.id+'\',true)">⬇️ Kunci Jawaban Word</button>'
+    +'<button class="btn small excel" onclick="dlBankSoalExcel(\''+p.id+'\')">⬇️ Excel</button>'
+    +'<button class="btn ghost" onclick="soalDuplikat(\''+p.id+'\')">Duplikat</button>'
+    +'<button class="btn ghost" onclick="soalHapus(\''+p.id+'\')">Hapus</button>'
+    +"</div></div>"}).join("")
+   :'<div class="card"><p class="mut">Belum ada paket soal yang cocok. Ketuk <b>+ Buat Paket Soal</b> untuk membuat soal ulangan atau PR pertama.</p></div>';
+ }
+ render();bindSoalImport("baru");
+ document.getElementById("soalQ").oninput=function(){state.soalQ=this.value;render()};
+ document.getElementById("soalFKelas").onchange=function(){state.soalFKelas=this.value;render()};
+ document.getElementById("soalFMapel").onchange=function(){state.soalFMapel=this.value;render()};
+ document.getElementById("soalFJenis").onchange=function(){state.soalFJenis=this.value;render()};
 },
 agenda:function(){
  document.getElementById("main").innerHTML=head("Kalender & Agenda Kelas","Kegiatan sekolah dan kelas yang akan datang.")

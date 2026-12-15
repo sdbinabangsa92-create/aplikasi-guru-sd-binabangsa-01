@@ -10,23 +10,23 @@ var DATA_NAME=CFG.DRIVE_DATA_FILE||"data-sekolah.json";
 var LS_KEY="guru-bina-bangsa-01-db-v1", LS_USER="guru-bina-bangsa-01-user-v1";
 var token=null, me=null, DB=null, driveFileId=null, driveFolderId=null, backupFileId=null;
 var lastModified=null, lastSavedAt=null, mode="local", saving=false, saveTimer=null, dirty=false;
-var SAMPLE={siswa:siswa,jurnal:jurnal,catatan:catatan,agenda:agenda,tugas:tugas,inventaris:inventaris,pengumuman:pengumuman,cepat:cepat.slice()};
+var SAMPLE={siswa:siswa,jurnal:jurnal,catatan:catatan,agenda:agenda,tugas:tugas,inventaris:inventaris,pengumuman:pengumuman,paketSoal:paketSoal,cepat:cepat.slice()};
 
 function $(id){return document.getElementById(id)}
 function nowISO(){return new Date().toISOString()}
 function fmtTime(iso){if(!iso)return"belum pernah";try{return new Date(iso).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}catch(e){return iso}}
 function setStatus(t){var e=$("syncStatus");if(e)e.textContent=t;var e2=$("driveStatusText");if(e2)e2.textContent=t}
-function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],cepatPribadi:{},contoh:false}}
-function sampleDB(){var d=emptyDB();d.siswa=JSON.parse(JSON.stringify(SAMPLE.siswa));d.jurnal=SAMPLE.jurnal;d.catatan=SAMPLE.catatan;d.agenda=SAMPLE.agenda;d.tugas=SAMPLE.tugas;d.inventaris=SAMPLE.inventaris;d.pengumuman=SAMPLE.pengumuman;d.contoh=true;return d}
+function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},contoh:false}}
+function sampleDB(){var d=emptyDB();d.siswa=JSON.parse(JSON.stringify(SAMPLE.siswa));d.jurnal=SAMPLE.jurnal;d.catatan=SAMPLE.catatan;d.agenda=SAMPLE.agenda;d.tugas=SAMPLE.tugas;d.inventaris=SAMPLE.inventaris;d.pengumuman=SAMPLE.pengumuman;d.paketSoal=JSON.parse(JSON.stringify(SAMPLE.paketSoal));d.contoh=true;return d}
 function applyDB(){
   siswa=DB.siswa||[];jurnal=DB.jurnal||[];catatan=DB.catatan||[];agenda=DB.agenda||[];
-  tugas=DB.tugas||[];inventaris=DB.inventaris||[];pengumuman=DB.pengumuman||[];
+  tugas=DB.tugas||[];inventaris=DB.inventaris||[];pengumuman=DB.pengumuman||[];paketSoal=DB.paketSoal||[];
   state.kkm=DB.kkm||75;
   cepat=(DB.cepatPribadi&&me&&DB.cepatPribadi[me.email])||[];
 }
 function collectDB(){
   DB.siswa=siswa;DB.jurnal=jurnal;DB.catatan=catatan;DB.agenda=agenda;DB.tugas=tugas;
-  DB.inventaris=inventaris;DB.pengumuman=pengumuman;DB.kkm=state.kkm;
+  DB.inventaris=inventaris;DB.pengumuman=pengumuman;DB.paketSoal=paketSoal;DB.kkm=state.kkm;
   if(me){DB.cepatPribadi=DB.cepatPribadi||{};DB.cepatPribadi[me.email]=cepat}
   DB.updatedAt=nowISO();DB.updatedBy=me?me.email:"";
   return DB;
@@ -282,7 +282,7 @@ window.downloadBackupJson=function(){
     "cadangan-data-sekolah-"+stamp()+".json")};
 window.clearSample=function(){
   if(!confirm("Kosongkan semua data contoh? Akun pengguna tetap disimpan."))return;
-  siswa=[];jurnal=[];catatan=[];tugas=[];inventaris=[];DB.contoh=false;collectDB();markDirty();go("drive");toast("Data contoh dikosongkan")};
+  siswa=[];jurnal=[];catatan=[];tugas=[];inventaris=[];paketSoal=[];DB.contoh=false;collectDB();markDirty();go("drive");toast("Data contoh dikosongkan")};
 VIEWS.akun=function(){
   if(state.role!=="Kepala Sekolah"){
     $("main").innerHTML=head("Akun Pengguna","Menu ini khusus Kepala Sekolah.")

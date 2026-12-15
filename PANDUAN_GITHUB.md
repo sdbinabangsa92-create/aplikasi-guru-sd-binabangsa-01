@@ -163,7 +163,45 @@ Dikerjakan sekali oleh Kepala Sekolah/admin dengan akun Google-nya.
 - File data siswa hasil unduhan/impor **hanya berisi data siswa**; nilai berada
   di file terpisah di menu Nilai & Analisis. Unduhan lain: Excel untuk data
   tabel, Word untuk data tulisan, lewat menu Unduh & Simpan Data.
-
+- **Pembuatan Soal:** menu **Pembuatan Soal** untuk membuat paket soal
+  Ulangan Harian, Ulangan Tengah Semester, Ulangan Akhir Semester, PR, dan
+  Latihan (kelas 1A–6D, semua mata pelajaran, semester, tanggal, waktu, dan
+  petunjuk), dikaitkan dengan Tujuan Pembelajaran Kurikulum Merdeka sesuai
+  kelas dan mata pelajaran. Butir soal bisa pilihan ganda (A–D), isian
+  singkat, dan uraian, masing-masing dengan kunci/pedoman jawaban, skor, dan
+  TP terkait; butir bisa ditambah, diubah, dihapus, diduplikat, dan diurutkan
+  naik-turun, total skor terhitung otomatis. Paket tersimpan di **bank soal**
+  pada data bersama Drive (guru hanya kelas/mata pelajarannya; TU dan Kepala
+  Sekolah melihat semua) dan bisa dicari/difilter per kelas, mata pelajaran,
+  dan jenis. Dari daftar paket bisa diunduh **lembar soal Word** siap cetak
+  (kop sekolah, nama/tanggal/kelas, petunjuk, tanpa kunci), **kunci jawaban
+  Word** terpisah, dan **bank soal Excel**. Satu paket bertanda **[CONTOH]**
+  disertakan sebagai contoh dan ikut terhapus saat data contoh dikosongkan.
+- **Import Soal:** di menu **Pembuatan Soal** ada panel **Import Soal** untuk
+  memasukkan butir soal tanpa mengetik satu-satu, dari empat cara:
+  **Excel/CSV** (.xlsx/.xls/.csv), **Word** (.docx), **berkas teks** (.txt),
+  atau **tempel teks soal** langsung dari Word/WhatsApp/AI ke kotak yang
+  disediakan. Ketuk **Unduh Format Excel** untuk format tabel (satu baris
+  satu butir: Jenis Soal Pilihan Ganda/Isian Singkat/Uraian, Pertanyaan,
+  Pilihan A–D, Kunci Jawaban — untuk pilihan ganda cukup huruf A–D — Skor,
+  dan Tujuan Pembelajaran), atau **Unduh Format Word** untuk format tulisan
+  (soal bernomor `1.`, pilihan `a.`–`d.` di bawahnya, lalu baris `Kunci: B`;
+  isian/uraian tanpa pilihan cukup baris `Kunci:`/`Pedoman:`; judul, kelas,
+  dan mata pelajaran boleh ditulis di baris paling atas). Format Word yang
+  sudah diisi disimpan sebagai **Word Document (.docx)** lewat
+  File → Save As; berkas .doc lama tidak bisa dibaca aplikasi. Setelah
+  berkas dipilih atau teks ditempel, aplikasi menampilkan **pratinjau**:
+  periksa daftar butirnya, hapus butir yang tidak perlu, dan perhatikan
+  butir bertanda **kuning** yang kunci/pilihannya belum lengkap (tetap bisa
+  dimasukkan dan dilengkapi di editor). Soal contoh dan soal dobel otomatis
+  dilewati; baris yang tidak valid dilaporkan nomor dan alasannya. Ketuk
+  **Masukkan sebagai Paket Baru** (atau **Tambahkan ke Paket Ini** di dalam
+  editor paket yang sedang dibuka), lalu periksa dan edit judul, jenis,
+  kelas, mata pelajaran, TP, butir, kunci, dan skornya, dan ketuk
+  **Simpan ke Bank Soal**. Berkas **bank soal Excel** hasil unduhan aplikasi
+  ini juga bisa diimpor kembali. Import tetap menghormati hak akses: Guru
+  Kelas hanya rombelnya, Guru Mapel hanya mata pelajaran dan rombel yang
+  diajar, TU dan Kepala Sekolah semua.
 ## Pemecahan masalah
 
 - **"Error 400: origin_mismatch" / "redirect_uri_mismatch":** Authorized
