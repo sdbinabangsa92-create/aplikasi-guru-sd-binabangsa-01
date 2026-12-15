@@ -3,9 +3,7 @@
 var CACHE = "guru-bina-bangsa-01-v2";
 var ASSETS = [
   "./", "./index.html", "./config.js", "./app-github.js", "./offline.html",
-  "./manifest.webmanifest", "./assets/logo-sekolah.jpg",
-  "./assets/icon-192.png", "./assets/icon-512.png", "./assets/apple-touch-icon.png"
-];
+  "./manifest.webmanifest", ];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })
     .then(function () { return self.skipWaiting(); }));
