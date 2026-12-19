@@ -5,7 +5,7 @@
    Contoh bentuknya: "1234567890-abcdefg.apps.googleusercontent.com"
    ============================================================ */
 window.APP_CONFIG = {
-  GOOGLE_CLIENT_ID: "678673995299-66b17pu5nlepg0l44ru3ejl69sfih4ju.apps.googleusercontent.com",
+  GOOGLE_CLIENT_ID: "678673995299-gvbe6k1p8og64cdr9udgp4p84d75fdd6.apps.googleusercontent.com",
 
   /* Opsional, untuk tombol "Pilih File Data yang Dibagikan" (Google Picker).
      GOOGLE_API_KEY: API key dari Google Cloud yang sama.
