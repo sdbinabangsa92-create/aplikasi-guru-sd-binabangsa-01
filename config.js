@@ -13,7 +13,7 @@ window.APP_CONFIG = {
      Boleh dikosongkan bila file data bersama selalu dibagikan Kepala Sekolah
      dan langsung terlihat saat guru masuk. */
   GOOGLE_API_KEY: "",
-  GOOGLE_APP_ID: "",
+  GOOGLE_APP_ID: "678673995299",
 
   DRIVE_FOLDER_NAME: "Aplikasi Guru SD Bina Bangsa 01",
   DRIVE_DATA_FILE: "data-sekolah.json"

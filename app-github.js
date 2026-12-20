@@ -16,15 +16,17 @@ function $(id){return document.getElementById(id)}
 function nowISO(){return new Date().toISOString()}
 function fmtTime(iso){if(!iso)return"belum pernah";try{return new Date(iso).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}catch(e){return iso}}
 function setStatus(t){var e=$("syncStatus");if(e)e.textContent=t;var e2=$("driveStatusText");if(e2)e2.textContent=t}
-function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},contoh:false}}
+function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],contoh:false}}
 function sampleDB(){var d=emptyDB();d.siswa=JSON.parse(JSON.stringify(SAMPLE.siswa));d.jurnal=SAMPLE.jurnal;d.catatan=SAMPLE.catatan;d.agenda=SAMPLE.agenda;d.tugas=SAMPLE.tugas;d.inventaris=SAMPLE.inventaris;d.pengumuman=SAMPLE.pengumuman;d.paketSoal=JSON.parse(JSON.stringify(SAMPLE.paketSoal));d.contoh=true;return d}
 function applyDB(){
+  DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
   siswa=DB.siswa||[];jurnal=DB.jurnal||[];catatan=DB.catatan||[];agenda=DB.agenda||[];
   tugas=DB.tugas||[];inventaris=DB.inventaris||[];pengumuman=DB.pengumuman||[];paketSoal=DB.paketSoal||[];
   state.kkm=DB.kkm||75;
   cepat=(DB.cepatPribadi&&me&&DB.cepatPribadi[me.email])||[];
 }
 function collectDB(){
+  DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
   DB.siswa=siswa;DB.jurnal=jurnal;DB.catatan=catatan;DB.agenda=agenda;DB.tugas=tugas;
   DB.inventaris=inventaris;DB.pengumuman=pengumuman;DB.paketSoal=paketSoal;DB.kkm=state.kkm;
   if(me){DB.cepatPribadi=DB.cepatPribadi||{};DB.cepatPribadi[me.email]=cepat}
@@ -81,7 +83,7 @@ function loadLocal(){try{var raw=localStorage.getItem(LS_KEY);return raw?JSON.pa
 function markDirty(){dirty=true;setStatus(mode==="drive"?"Perubahan belum tersimpan ke Drive…":"Mode lokal — tersimpan di perangkat ini");
   clearTimeout(saveTimer);saveTimer=setTimeout(function(){saveAll(false)},2500)}
 function saveAll(manual){
-  if(!DB||!me)return Promise.resolve();
+  if(!DB||!me||state.role==="Wali Murid")return Promise.resolve();
   collectDB();
   if(mode!=="drive"){saveLocal();dirty=false;lastSavedAt=nowISO();setStatus("Mode lokal — tersimpan di perangkat ini "+fmtTime(lastSavedAt));return Promise.resolve()}
   if(saving)return Promise.resolve();saving=true;setStatus("Menyimpan ke Google Drive…");
@@ -125,8 +127,8 @@ function reloadFromDrive(){
   }).catch(function(e){toast("Gagal memuat ulang: "+e.message)});
 }
 window.saveAll=saveAll;window.reloadFromDrive=reloadFromDrive;window.markDirty=markDirty;
-document.addEventListener("click",function(){if(me&&DB)setTimeout(markDirty,350)},true);
-document.addEventListener("change",function(){if(me&&DB)setTimeout(markDirty,350)},true);
+document.addEventListener("click",function(){if(me&&DB&&state.role!=="Wali Murid")setTimeout(markDirty,350)},true);
+document.addEventListener("change",function(){if(me&&DB&&state.role!=="Wali Murid")setTimeout(markDirty,350)},true);
 document.addEventListener("visibilitychange",function(){if(document.hidden&&dirty)saveAll(false).catch(function(){})});
 
 /* ---------- pengguna & peran ---------- */
@@ -139,6 +141,7 @@ function refreshMeFromDB(){
   var ul=$("userLine");if(ul)ul.textContent=me.email+" • "+state.role+(fullAccess()?" • akses semua":state.role==="Guru Mapel"?" • "+state.mapel+" ("+state.rombelList.join(", ")+")":" • kelas "+state.rombel);
 }
 function enterApp(){
+  if(typeof migrasiNilaiLama==="function"){migrasiNilaiLama();sinkronRataRata()}
   $("login").style.display="none";$("app").style.display="block";
   refreshMeFromDB();buildNav();go("dashboard");
   setStatus(mode==="drive"?("Terhubung ke Google Drive • data bersama "+DATA_NAME):"Mode lokal — data hanya di perangkat ini");
@@ -189,10 +192,12 @@ function startGoogle(){
       fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+token}})
        .then(function(r){return r.json()})
        .then(function(info){
-         me={email:info.email,name:info.name||"",picture:info.picture||""};
+         me={email:info.email,name:info.name||"",picture:info.picture||""};mode="drive";
+         if(waliMode){tampilkanFormWali();return null}
          return findFile(DATA_NAME,"application/json");
        })
        .then(function(f){
+         if(waliMode)return;
          if(f){driveFileId=f.id;lastModified=f.modifiedTime;
            return downloadJson(f.id).then(function(data){DB=Object.assign(emptyDB(),data);applyDB();afterLogin()})}
          /* file bersama belum terlihat: bisa jadi Kepala Sekolah pertama, atau belum dibagikan */
@@ -237,12 +242,15 @@ window.startLocal=function(){
   DB=loadLocal()||sampleDB();applyDB();afterLogin();
 };
 window.logoutApp=function(){
-  if(dirty)saveAll(false).catch(function(){});
+  if(!confirm("Keluar dari aplikasi?"))return;
+  waliMode=false;waliData=null;
+  if(dirty&&state.role!=="Wali Murid")saveAll(false).catch(function(){});
   if(token&&window.google&&google.accounts)google.accounts.oauth2.revoke(token,function(){});
   token=null;me=null;DB=null;driveFileId=null;backupFileId=null;
   $("app").style.display="none";$("login").style.display="grid";
   $("googleBox").style.display="block";$("roleBox").style.display="none";
   $("waitingBox").style.display="none";$("noFileBox").style.display="none";
+  if($("waliBox"))$("waliBox").style.display="none";
 };
 
 /* ---------- menu tambahan ---------- */
@@ -355,6 +363,574 @@ window.simpanUbahPeran=function(){
     else{go("profil");toast("Peran/kelas berhasil diubah menjadi "+role+(rombelList.length?" • "+rombelList.join(", "):""))}};
   if(mode==="drive"){saveAll(true).then(done).catch(done)}else{saveLocal();done()}
 };
+
+
+/* ===== NILAI PER PERTEMUAN + PORTAL WALI MURID (satu akun satu anak) =====
+   Data wali TIDAK memakai data-sekolah.json utuh. Guru menerbitkan snapshot
+   terpisah per anak (data-wali-<NISN>.json) yang hanya berisi anak itu,
+   lalu membagikannya ke email wali. Wali membuka snapshot itu (Google Picker
+   bila API key terpasang, atau berkas unduhan dari Drive/WhatsApp) dan
+   membuktikan NISN + kode penghubung dari guru. */
+var waliMode=false, waliData=null;
+var MAPEL_NILAI=["Matematika","Bahasa Indonesia","IPAS","Bahasa Inggris"];
+function pastikanDB(){
+  DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
+  return DB;
+}
+function migrasiNilaiLama(){
+  pastikanDB();
+  if(DB.nilaiPertemuan.length)return 0;
+  var dibuat=0;
+  MAPEL_NILAI.forEach(function(m){
+    var perKelas={};
+    siswa.forEach(function(s){var v=s.nilai&&s.nilai[m];if(v>0){perKelas[s.kelas]=perKelas[s.kelas]||{};perKelas[s.kelas][s.nisn]=v}});
+    Object.keys(perKelas).forEach(function(k){
+      DB.nilaiPertemuan.push({id:"mig-"+k+"-"+m,kelas:k,mapel:m,pertemuan:1,tanggal:"",materi:"Nilai awal (data lama)",jenis:"Nilai awal",nilai:perKelas[k]});
+      dibuat++;
+    });
+  });
+  return dibuat;
+}
+function sinkronRataRata(){
+  pastikanDB();
+  siswa.forEach(function(s){
+    s.nilai=s.nilai||{};
+    MAPEL_NILAI.forEach(function(m){
+      var vs=DB.nilaiPertemuan.filter(function(p){return p.mapel===m&&p.nilai&&p.nilai[s.nisn]>0})
+        .map(function(p){return p.nilai[s.nisn]});
+      if(vs.length)s.nilai[m]=Math.round(vs.reduce(function(a,b){return a+b},0)/vs.length);
+    });
+  });
+}
+function pertemuanBerikut(kelas,mapel){
+  pastikanDB();
+  var maks=0;DB.nilaiPertemuan.forEach(function(p){if(p.kelas===kelas&&p.mapel===mapel&&p.pertemuan>maks)maks=p.pertemuan});
+  return maks+1;
+}
+function simpanPertemuan(rec){
+  pastikanDB();
+  var i=DB.nilaiPertemuan.findIndex(function(p){return p.kelas===rec.kelas&&p.mapel===rec.mapel&&p.pertemuan===rec.pertemuan});
+  if(i>-1)DB.nilaiPertemuan[i]=Object.assign({},DB.nilaiPertemuan[i],rec);
+  else DB.nilaiPertemuan.push(rec);
+  DB.nilaiPertemuan.sort(function(a,b){return a.kelas.localeCompare(b.kelas)||a.mapel.localeCompare(b.mapel)||a.pertemuan-b.pertemuan});
+  sinkronRataRata();collectDB();markDirty();
+}
+function buatKodeWali(){
+  var huruf="ABCDEFGHJKMNPQRSTUVWXYZ23456789",k="";
+  for(var i=0;i<6;i++)k+=huruf[Math.floor(Math.random()*huruf.length)];
+  return k;
+}
+function linkWali(nisn){pastikanDB();return DB.waliLinks.filter(function(l){return l.nisn===nisn})[0]||null}
+function snapshotAnak(s,link){
+  pastikanDB();
+  var nama=s.nama;
+  return {
+    jenis:"data-wali-murid",versi:1,diterbitkanPada:nowISO(),
+    sekolah:"SD Bina Bangsa 01",kkm:state.kkm,
+    emailWali:(link.emailWali||"").toLowerCase(),nisn:s.nisn,kode:link.kode,
+    anak:{nama:s.nama,kelas:s.kelas,nisn:s.nisn,jk:s.jk,tglLahir:s.tglLahir||"",ortu:s.ortu||"",absen:s.absen},
+    nilaiPertemuan:DB.nilaiPertemuan.filter(function(p){return p.kelas===s.kelas&&p.nilai&&p.nilai[s.nisn]!==undefined})
+      .map(function(p){return{kelas:p.kelas,mapel:p.mapel,pertemuan:p.pertemuan,tanggal:p.tanggal,materi:p.materi,jenis:p.jenis,nilai:p.nilai[s.nisn]}}),
+    absensi:DB.absenRiwayat.filter(function(a){return a.nisn===s.nisn}),
+    absenHariIni:s.absen,
+    catatan:catatan.filter(function(c){return String(c.siswa).indexOf(nama)===0}),
+    tugas:tugas.filter(function(t){return t.kelas===s.kelas}),
+    agenda:agenda.filter(function(a){return !/rapat guru/i.test(a.judul)}),
+    pengumuman:pengumuman,
+    les:("123".indexOf(s.kelas[0])>-1)?lesData().filter(function(r){return r[0]===nama}):[]
+  };
+}
+function validasiSnapshot(snap,email,nisn,kode){
+  if(!snap||snap.jenis!=="data-wali-murid")return "Berkas ini bukan file data wali murid. Pilih file data-wali-<NISN>.json dari guru.";
+  if(String(snap.nisn)!==String(nisn).trim())return "NISN tidak cocok dengan file data anak ini.";
+  if(String(snap.kode||"").toUpperCase()!==String(kode||"").trim().toUpperCase())return "Kode penghubung salah. Periksa kode dari guru kelas.";
+  if(snap.emailWali&&email&&snap.emailWali!==String(email).trim().toLowerCase())
+    return "File ini diterbitkan untuk email wali lain ("+snap.emailWali+"). Satu akun wali hanya untuk satu anak; masuk dengan email yang didaftarkan guru.";
+  return "";
+}
+/* riwayat absensi dicatat saat guru mengetuk H/S/I/A */
+document.addEventListener("click",function(ev){
+  var b=ev.target.closest?ev.target.closest(".absen-btns button"):null;
+  if(!b||!DB)return;
+  setTimeout(function(){
+    var g=b.closest(".absen-btns");if(!g)return;
+    var s=siswa.find(function(x){return x.id==g.dataset.id});if(!s)return;
+    pastikanDB();
+    var tgl=new Date().toISOString().slice(0,10);
+    var ada=DB.absenRiwayat.find(function(a){return a.tanggal===tgl&&a.nisn===s.nisn});
+    if(ada)ada.status=s.absen;else DB.absenRiwayat.push({tanggal:tgl,kelas:s.kelas,nisn:s.nisn,status:s.absen});
+    collectDB();
+  },0);
+},true);
+
+/* ---------- menu guru: Akses Wali Murid ---------- */
+MENUS.forEach(function(g){if(g.g==="Kelas & Komunikasi")g.items.push(["wali","👨‍👩‍👧","Akses Wali Murid"])});
+VIEWS.wali=function(){
+  pastikanDB();
+  var ms=mySiswa().slice().sort(function(a,b){return a.kelas.localeCompare(b.kelas)||a.nama.localeCompare(b.nama)});
+  var rows=ms.map(function(s){
+    var l=linkWali(s.nisn)||{};
+    return "<tr><td><b>"+esc(s.nama)+"</b><br><span class='mut'>Kelas "+esc(s.kelas)+" • NISN "+esc(s.nisn)+"</span></td>"
+     +"<td>"+(l.kode?"<b>"+esc(l.kode)+"</b>":"<span class='mut'>belum dibuat</span>")+"</td>"
+     +"<td><input type='email' id='waliEmail-"+esc(s.nisn)+"' placeholder='email.wali@gmail.com' value='"+esc(l.emailWali||"")+"' style='min-width:170px'></td>"
+     +"<td>"+(l.diterbitkanPada?"Terbit "+esc(fmtTime(l.diterbitkanPada)):"<span class='mut'>belum terbit</span>")+"</td>"
+     +"<td style='white-space:nowrap'><button class='btn small ghost' onclick=\"kodeWaliBaru('"+esc(s.nisn)+"')\">"+(l.kode?"Kode Baru":"Buat Kode")+"</button> "
+     +"<button class='btn small' onclick=\"terbitkanWali('"+esc(s.nisn)+"')\">Terbitkan &amp; Bagikan</button> "
+     +"<button class='btn small ghost' onclick=\"unduhSnapshotWali('"+esc(s.nisn)+"')\">Unduh File</button> "
+     +"<button class='btn small ghost' onclick=\"salinUndanganWali('"+esc(s.nisn)+"')\">Salin WA</button></td></tr>";
+  }).join("");
+  $("main").innerHTML=head("Akses Wali Murid","Satu akun wali murid hanya untuk satu anak. Wali masuk dengan email pribadi + NISN anak + kode penghubung dari guru, dan hanya melihat data anaknya sendiri.")
+   +'<div class="card"><h3>Cara menghubungkan wali</h3><ol style="margin:6px 0 0;padding-left:20px;line-height:1.7">'
+   +'<li>Ketuk <b>Buat Kode</b> pada baris siswa.</li>'
+   +'<li>Isi <b>email pribadi wali</b> (satu email untuk satu anak; kakak-beradik memakai email berbeda).</li>'
+   +'<li>Ketuk <b>Terbitkan &amp; Bagikan</b>: aplikasi membuat file data khusus anak itu dan membagikannya ke email wali. Ulangi tombol ini setiap ada nilai/absensi baru supaya data wali terbaru.</li>'
+   +'<li>Ketuk <b>Salin WA</b> lalu kirim teks undangan berisi link, NISN, dan kode ke wali.</li></ol>'
+   +'<p class="mut">File data bersama sekolah tidak pernah dibagikan ke wali. Yang dibagikan hanya file snapshot anaknya sendiri. Di APK/mode lokal, gunakan <b>Unduh File</b> lalu kirim berkasnya ke wali lewat WhatsApp.</p></div>'
+   +'<div class="card"><div class="tblwrap"><table><thead><tr><th>Siswa</th><th>Kode</th><th>Email Wali</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'
+   +(rows||'<tr><td colspan="5">Belum ada siswa dalam akses Anda.</td></tr>')+"</tbody></table></div></div>";
+};
+function ambilLinkWali(nisn,buat){
+  pastikanDB();
+  var s=siswa.find(function(x){return x.nisn===nisn});if(!s)return null;
+  var l=linkWali(nisn);
+  if(!l){l={nisn:nisn,namaSiswa:s.nama,kelas:s.kelas,kode:"",emailWali:"",fileId:"",diterbitkanPada:""};DB.waliLinks.push(l)}
+  if(buat&&!l.kode)l.kode=buatKodeWali();
+  var inp=$("waliEmail-"+nisn);if(inp)l.emailWali=inp.value.trim().toLowerCase();
+  l.namaSiswa=s.nama;l.kelas=s.kelas;
+  return {s:s,l:l};
+}
+window.kodeWaliBaru=function(nisn){
+  var r=ambilLinkWali(nisn,false);if(!r)return;
+  r.l.kode=buatKodeWali();collectDB();markDirty();go("wali");
+  toast("Kode penghubung "+r.s.nama+": "+r.l.kode+" — terbitkan ulang file anaknya agar kode baru berlaku");
+};
+window.unduhSnapshotWali=function(nisn){
+  var r=ambilLinkWali(nisn,true);if(!r)return;
+  collectDB();markDirty();
+  saveBlob(new Blob([JSON.stringify(snapshotAnak(r.s,r.l),null,2)],{type:"application/json"}),"data-wali-"+nisn+".json");
+  toast("File data "+r.s.nama+" diunduh. Kirim ke wali lewat WhatsApp.");
+};
+window.terbitkanWali=function(nisn){
+  var r=ambilLinkWali(nisn,true);if(!r)return;
+  if(!r.l.emailWali||r.l.emailWali.indexOf("@")<1){toast("Isi email wali dulu ya");return}
+  if(mode!=="drive"||!token){
+    toast("Mode lokal/APK: file anak diunduh, kirim ke wali lewat WhatsApp");
+    window.unduhSnapshotWali(nisn);return;
+  }
+  var snap=snapshotAnak(r.s,r.l),name="data-wali-"+nisn+".json";
+  toast("Menerbitkan file data "+r.s.nama+"…");
+  var op=r.l.fileId?updateJsonFile(r.l.fileId,snap).then(function(){return{id:r.l.fileId}})
+    :ensureFolder().then(function(fid){return createJsonFile(name,snap,[fid])});
+  op.then(function(c){
+    r.l.fileId=c.id||r.l.fileId;r.l.diterbitkanPada=nowISO();collectDB();markDirty();
+    return api("drive/v3/files/"+r.l.fileId+"/permissions?sendNotificationEmail=true",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({type:"user",role:"reader",emailAddress:r.l.emailWali})});
+  }).then(function(){go("wali");toast("File data "+r.s.nama+" terbit dan dibagikan ke "+r.l.emailWali)})
+   .catch(function(e){toast("Gagal menerbitkan: "+e.message)});
+};
+window.salinUndanganWali=function(nisn){
+  var r=ambilLinkWali(nisn,true);if(!r)return;
+  collectDB();markDirty();
+  var teks="Assalamualaikum Bapak/Ibu Wali Murid "+r.s.nama+" (Kelas "+r.s.kelas+").\n\n"
+   +"Sekarang Bapak/Ibu bisa memantau perkembangan anak melalui Aplikasi Guru SD Bina Bangsa 01:\n"
+   +"https://sdbinabangsa92-create.github.io/aplikasi-guru-sd-binabangsa-01/\n\n"
+   +"Cara masuk:\n1. Buka link di Chrome, ketuk \"Masuk sebagai Wali Murid\".\n"
+   +"2. Masuk dengan email pribadi Bapak/Ibu"+(r.l.emailWali?" ("+r.l.emailWali+")":"")+".\n"
+   +"3. Isi NISN anak: "+nisn+"\n4. Isi kode penghubung: "+r.l.kode+"\n"
+   +"5. Pilih file data anak yang dibagikan guru (data-wali-"+nisn+".json) dari Drive, atau berkas yang dikirim guru lewat WhatsApp.\n\n"
+   +"Satu akun wali hanya untuk satu anak, jadi data yang terlihat hanya data anak Bapak/Ibu sendiri. Terima kasih.";
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(teks).then(function(){toast("Teks undangan WhatsApp disalin")},function(){prompt("Salin teks undangan ini:",teks)});
+  else prompt("Salin teks undangan ini:",teks);
+};
+
+/* ---------- nilai per pertemuan (guru) ---------- */
+function nilaiRowsPertemuan(list){
+  pastikanDB();
+  var rows=[["Kelas","Mata Pelajaran","Pertemuan Ke","Tanggal","Materi","Jenis Penilaian","Nama Siswa","NISN","Nilai"]];
+  DB.nilaiPertemuan.filter(function(p){return !list||list.some(function(s){return s.kelas===p.kelas})})
+   .forEach(function(p){
+     Object.keys(p.nilai||{}).forEach(function(nisn){
+       var s=siswa.find(function(x){return x.nisn===nisn});
+       rows.push([p.kelas,p.mapel,p.pertemuan,p.tanggal||"",p.materi||"",p.jenis||"",s?s.nama:"",nisn,p.nilai[nisn]]);
+     });
+   });
+  return rows;
+}
+var origBuildDataset=buildDataset;
+buildDataset=function(key){
+  if(key==="nilai"){
+    var rows=nilaiRowsPertemuan(mySiswa());
+    return {title:"Data Nilai Per Pertemuan",sheets:[{name:"Nilai Per Pertemuan",rows:rows}],
+      sections:[{h:"Nilai per pertemuan — "+scopeText(),table:rows}]};
+  }
+  return origBuildDataset(key);
+};
+window.templateNilai=function(kelas,mapel,pertemuan){
+  mapel=mapel||"Matematika";pertemuan=pertemuan||pertemuanBerikut(kelas,mapel);
+  var list=siswa.filter(function(x){return x.kelas===kelas}).slice().sort(function(a,b){return a.nama.localeCompare(b.nama)});
+  var head=["Kelas","Mata Pelajaran","Pertemuan Ke","Tanggal","Materi","Jenis Penilaian","Nama Siswa","NISN","Nilai"];
+  var rows=[["FORMAT IMPORT NILAI PER PERTEMUAN — KELAS "+kelas+" — "+mapel+" — PERTEMUAN "+pertemuan],
+    ["Isi tanggal, materi, jenis penilaian, dan nilai tiap siswa (0-100). Satu berkas untuk satu pertemuan."],[],head]
+    .concat(list.map(function(x){return [kelas,mapel,pertemuan,"","","",x.nama,x.nisn,""]}));
+  var petunjuk=[["PETUNJUK"],["1","Satu berkas = satu pertemuan satu mata pelajaran."],["2","Jangan mengubah NISN."],
+    ["3","Kolom nilai yang kosong tidak dicatat."],["4","Import kembali di menu Nilai & Analisis. Format lama (kolom Nilai per mata pelajaran) juga diterima dan menjadi pertemuan baru."]];
+  downloadExcel([{name:"Format Nilai Pertemuan",rows:rows},{name:"Petunjuk",rows:petunjuk}],
+    "Format-Nilai-Pertemuan-"+kelas+"-"+mapel.replace(/\s+/g,"-")+"-P"+pertemuan+".xlsx");
+};
+window.dlNilaiKelas=function(kelas){
+  var rows=nilaiRowsPertemuan(siswa.filter(function(s){return s.kelas===kelas}));
+  downloadExcel([{name:"Nilai Per Pertemuan",rows:rows}],"Data-Nilai-Per-Pertemuan-Kelas-"+kelas+"-"+stamp()+".xlsx");
+};
+window.importNilaiFile=function(file,kelasTujuan,done){
+  readRows(file,function(err,rows){
+    if(err){done({err:err});return}
+    try{done(prosesImportPertemuan(rows,kelasTujuan))}catch(e){done({err:e.message})}
+  });
+};
+function prosesImportPertemuan(rows,kelasTujuan){
+  pastikanDB();
+  var headIdx=-1;
+  for(var i=0;i<Math.min(rows.length,8);i++){
+    var gabung=rows[i].join(" ").toLowerCase();
+    if(gabung.indexOf("nisn")>-1&&(gabung.indexOf("nilai")>-1)) {headIdx=i;break}
+  }
+  if(headIdx<0)throw new Error("Kolom nilai tidak ditemukan. Gunakan format nilai per pertemuan dari menu Nilai & Analisis.");
+  var col={},mapelCol={};
+  rows[headIdx].forEach(function(c,i){
+    var h=String(c).toLowerCase().replace(/[^a-z]/g,"");
+    if(h==="kelas"||h==="rombel")col.kelas=i;
+    else if(h.indexOf("matapelajaran")>-1||h==="mapel")col.mapel=i;
+    else if(h.indexOf("pertemuan")>-1)col.pertemuan=i;
+    else if(h==="tanggal")col.tanggal=i;
+    else if(h==="materi")col.materi=i;
+    else if(h.indexOf("jenis")>-1)col.jenis=i;
+    else if(h.indexOf("namasiswa")>-1||h==="nama")col.nama=i;
+    else if(h.indexOf("nisn")>-1)col.nisn=i;
+    else if(h==="nilai")col.nilai=i;
+    MAPEL_NILAI.forEach(function(m){if(h==="nilai"+m.toLowerCase().replace(/[^a-z]/g,""))mapelCol[m]=i});
+  });
+  function cell(r,k){return col[k]===undefined?"":String(r[col[k]]==null?"":r[col[k]]).trim()}
+  var updated=0,notFound=0,skipLain=0,pertemuanDibuat={};
+  for(var r=headIdx+1;r<rows.length;r++){
+    var row=rows[r],nisn=cell(row,"nisn").replace(/\.0$/,""),nama=cell(row,"nama");
+    if(!nisn&&!nama)continue;
+    if(/^contoh/i.test(nama))continue;
+    var s=nisn?siswa.find(function(x){return x.nisn===nisn}):null;
+    if(!s&&nama)s=siswa.find(function(x){return x.nama.toLowerCase()===nama.toLowerCase()});
+    if(!s){notFound++;continue}
+    if(!fullAccess()&&s.kelas!==state.rombel&&state.role!=="Guru Mapel"){skipLain++;continue}
+    var ada=false;
+    if(col.nilai!==undefined&&col.mapel!==undefined){
+      var v=parseFloat(cell(row,"nilai").replace(",","."));
+      if(!isNaN(v)){
+        var kelas=cell(row,"kelas").toUpperCase()||s.kelas,mapel=cell(row,"mapel");
+        var pert=parseInt(cell(row,"pertemuan"),10)||pertemuanBerikut(kelas,mapel);
+        var key=kelas+"|"+mapel+"|"+pert;
+        if(!pertemuanDibuat[key])pertemuanDibuat[key]={id:"p-"+Date.now()+"-"+key,kelas:kelas,mapel:mapel,pertemuan:pert,
+          tanggal:cell(row,"tanggal"),materi:cell(row,"materi"),jenis:cell(row,"jenis")||"Penilaian",nilai:{}};
+        pertemuanDibuat[key].nilai[s.nisn]=Math.max(0,Math.min(100,Math.round(v)));ada=true;
+      }
+    }else{
+      /* format lama: kolom Nilai <Mapel> menjadi pertemuan baru */
+      MAPEL_NILAI.forEach(function(m){
+        if(mapelCol[m]===undefined)return;
+        var raw=String(row[mapelCol[m]]==null?"":row[mapelCol[m]]).trim();if(raw==="")return;
+        var v2=parseFloat(raw.replace(",","."));if(isNaN(v2))return;
+        var pert2=pertemuanBerikut(s.kelas,m),key2=s.kelas+"|"+m+"|"+pert2;
+        if(!pertemuanDibuat[key2])pertemuanDibuat[key2]={id:"p-"+Date.now()+"-"+key2,kelas:s.kelas,mapel:m,pertemuan:pert2,
+          tanggal:"",materi:"Import format lama",jenis:"Penilaian",nilai:{}};
+        pertemuanDibuat[key2].nilai[s.nisn]=Math.max(0,Math.min(100,Math.round(v2)));ada=true;
+      });
+    }
+    if(ada)updated++;
+  }
+  Object.keys(pertemuanDibuat).forEach(function(k){simpanPertemuan(pertemuanDibuat[k])});
+  return {updated:updated,notFound:notFound,skipLain:skipLain,skipContoh:0,kelas:kelasTujuan,
+    pertemuan:Object.keys(pertemuanDibuat).length};
+}
+VIEWS.nilai=function(){
+  pastikanDB();migrasiNilaiLama();sinkronRataRata();
+  var kelasAwal=fullAccess()?state.rombel:(state.rombelList&&state.rombelList[0])||state.rombel;
+  var mapelAwal=state.role==="Guru Mapel"?state.mapel:"Matematika";
+  var ms=mySiswa();
+  var analisis=MAPEL_NILAI.map(function(m){
+    var vs=[];DB.nilaiPertemuan.filter(function(p){return p.mapel===m}).forEach(function(p){
+      ms.forEach(function(s){if(p.nilai&&p.nilai[s.nisn]>0)vs.push(p.nilai[s.nisn])})});
+    var rata=vs.length?Math.round(vs.reduce(function(a,b){return a+b},0)/vs.length):0;
+    return '<div class="bar-row"><span>'+m+'</span><span class="bar"><i class="'+(rata>0&&rata<state.kkm?"low":"")+'" style="width:'+rata+'%"></i></span><b>'+(rata||"—")+'</b></div>';
+  }).join("");
+  var riwayat=DB.nilaiPertemuan.filter(function(p){return fullAccess()||ms.some(function(s){return s.kelas===p.kelas})})
+    .slice().sort(function(a,b){return a.kelas.localeCompare(b.kelas)||a.mapel.localeCompare(b.mapel)||a.pertemuan-b.pertemuan})
+    .map(function(p){
+      var jml=Object.keys(p.nilai||{}).length;
+      return "<tr><td>"+esc(p.kelas)+"</td><td>"+esc(p.mapel)+"</td><td>Pertemuan "+p.pertemuan+"</td><td>"+esc(p.tanggal||"-")
+       +"</td><td>"+esc(p.materi||"-")+"</td><td>"+esc(p.jenis||"-")+"</td><td>"+jml+" siswa</td>"
+       +"<td style='white-space:nowrap'><button class='btn small ghost' onclick=\"koreksiPertemuan('"+esc(p.kelas)+"','"+esc(p.mapel)+"',"+p.pertemuan+")\">Koreksi</button> "
+       +"<button class='btn small ghost' onclick=\"hapusPertemuan('"+esc(p.kelas)+"','"+esc(p.mapel)+"',"+p.pertemuan+")\">Hapus</button></td></tr>";
+    }).join("");
+  $("main").innerHTML=head("Nilai & Analisis","Nilai dicatat per pertemuan, tidak diakumulasi menjadi satu. Orang tua melihat perkembangan nilai anaknya dari pertemuan ke pertemuan. Rata-rata hanya untuk analisis, remedial, dan rapor.")
+   +'<div class="card"><h3>Input Nilai Pertemuan</h3><div class="grid g3">'
+   +'<div><label class="f">Kelas</label><select id="npKelas">'+KELAS.map(function(k){return "<option"+(k===kelasAwal?" selected":"")+">"+k+"</option>"}).join("")+"</select></div>"
+   +'<div><label class="f">Mata pelajaran</label><select id="npMapel">'+MAPEL_NILAI.map(function(m){return "<option"+(m===mapelAwal?" selected":"")+">"+m+"</option>"}).join("")+"</select></div>"
+   +'<div><label class="f">Pertemuan ke</label><input type="number" id="npPertemuan" min="1" value="'+pertemuanBerikut(kelasAwal,mapelAwal)+'"></div>'
+   +'<div><label class="f">Tanggal</label><input type="date" id="npTanggal"></div>'
+   +'<div><label class="f">Materi</label><input id="npMateri" placeholder="mis. Pecahan senilai"></div>'
+   +'<div><label class="f">Jenis penilaian</label><select id="npJenis"><option>Latihan</option><option>Tugas</option><option>Ulangan Harian</option><option>PR</option><option>Proyek</option><option>Penilaian</option></select></div>'
+   +'</div><div id="npSiswa" style="margin-top:12px"></div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" onclick="simpanNilaiPertemuan()">Simpan Nilai Pertemuan</button>'
+   +'<button class="btn ghost" onclick="templateNilai(document.getElementById(\'npKelas\').value,document.getElementById(\'npMapel\').value,parseInt(document.getElementById(\'npPertemuan\').value,10))">Unduh Format Excel</button>'
+   +'<button class="btn ghost" id="npImpBtn">Import Nilai Excel</button>'
+   +'<button class="btn ghost" onclick="dlNilaiKelas(document.getElementById(\'npKelas\').value)">Unduh Nilai Per Pertemuan</button></div>'
+   +'<div class="result '+(state.nilaiMsg?(state.nilaiErr?"err":"ok"):"")+'">'+esc(state.nilaiMsg)+"</div></div>"
+   +'<div class="card"><h3>Rata-rata per mata pelajaran (analisis)</h3>'+analisis+'<p class="mut">KKM '+state.kkm+'. Rata-rata dihitung dari seluruh pertemuan.</p></div>'
+   +'<div class="card"><h3>Riwayat pertemuan</h3><div class="tblwrap"><table><thead><tr><th>Kelas</th><th>Mapel</th><th>Pertemuan</th><th>Tanggal</th><th>Materi</th><th>Jenis</th><th>Terisi</th><th>Aksi</th></tr></thead><tbody>'
+   +(riwayat||'<tr><td colspan="8">Belum ada nilai pertemuan.</td></tr>')+"</tbody></table></div></div>";
+  function renderSiswa(){
+    var kelas=$("npKelas").value,mapel=$("npMapel").value,pert=parseInt($("npPertemuan").value,10)||1;
+    var lama=DB.nilaiPertemuan.find(function(p){return p.kelas===kelas&&p.mapel===mapel&&p.pertemuan===pert});
+    if(lama){if(!$("npMateri").value)$("npMateri").value=lama.materi||"";if(lama.tanggal)$("npTanggal").value=lama.tanggal;if(lama.jenis)$("npJenis").value=lama.jenis}
+    var list=siswa.filter(function(s){return s.kelas===kelas}).slice().sort(function(a,b){return a.nama.localeCompare(b.nama)});
+    $("npSiswa").innerHTML='<div class="tblwrap"><table><thead><tr><th>Nama Siswa</th><th>NISN</th><th>Nilai (0-100)</th></tr></thead><tbody>'
+     +list.map(function(s){var v=lama&&lama.nilai?lama.nilai[s.nisn]:"";
+       return "<tr><td><b>"+esc(s.nama)+"</b></td><td>"+esc(s.nisn)+"</td><td><input type='number' min='0' max='100' class='npNilai' data-nisn='"+esc(s.nisn)+"' value='"+(v===undefined?"":v)+"' style='width:90px'></td></tr>"}).join("")
+     +"</tbody></table></div>"+(list.length?"":'<p class="mut">Belum ada siswa di kelas ini.</p>');
+  }
+  ["npKelas","npMapel","npPertemuan"].forEach(function(id){$(id).onchange=renderSiswa});
+  renderSiswa();
+  $("npImpBtn").onclick=function(){
+    var f=document.createElement("input");f.type="file";f.accept=".xlsx,.xls,.csv";
+    f.onchange=function(){if(!f.files.length)return;
+      window.importNilaiFile(f.files[0],$("npKelas").value,function(res){
+        if(res.err){state.nilaiMsg=res.err;state.nilaiErr=true}
+        else{state.nilaiMsg="Import selesai: "+res.updated+" siswa, "+res.pertemuan+" pertemuan dicatat."+(res.notFound?" "+res.notFound+" siswa tidak ditemukan.":"");state.nilaiErr=false}
+        go("nilai");
+      })};
+    f.click();
+  };
+};
+window.simpanNilaiPertemuan=function(){
+  var kelas=$("npKelas").value,mapel=$("npMapel").value,pert=parseInt($("npPertemuan").value,10);
+  if(!pert||pert<1){toast("Isi nomor pertemuan yang benar");return}
+  var nilai={},jml=0;
+  document.querySelectorAll(".npNilai").forEach(function(inp){
+    if(inp.value==="")return;var v=parseFloat(inp.value);if(isNaN(v))return;
+    nilai[inp.dataset.nisn]=Math.max(0,Math.min(100,Math.round(v)));jml++;
+  });
+  if(!jml){toast("Isi minimal satu nilai siswa");return}
+  simpanPertemuan({id:"p-"+kelas+"-"+mapel+"-"+pert,kelas:kelas,mapel:mapel,pertemuan:pert,
+    tanggal:$("npTanggal").value,materi:$("npMateri").value.trim(),jenis:$("npJenis").value,nilai:nilai});
+  state.nilaiMsg="Nilai "+mapel+" kelas "+kelas+" pertemuan "+pert+" tersimpan ("+jml+" siswa). Terbitkan ulang file wali di menu Akses Wali Murid agar orang tua melihatnya.";
+  state.nilaiErr=false;go("nilai");toast("Nilai pertemuan tersimpan");
+};
+window.koreksiPertemuan=function(kelas,mapel,pert){
+  go("nilai");
+  setTimeout(function(){$("npKelas").value=kelas;$("npMapel").value=mapel;$("npPertemuan").value=pert;
+    $("npPertemuan").dispatchEvent(new Event("change"));window.scrollTo(0,0)},50);
+};
+window.hapusPertemuan=function(kelas,mapel,pert){
+  if(!confirm("Hapus nilai "+mapel+" kelas "+kelas+" pertemuan "+pert+"?"))return;
+  DB.nilaiPertemuan=DB.nilaiPertemuan.filter(function(p){return !(p.kelas===kelas&&p.mapel===mapel&&p.pertemuan===pert)});
+  sinkronRataRata();collectDB();markDirty();go("nilai");toast("Pertemuan dihapus");
+};
+
+/* ---------- portal wali murid ---------- */
+var WALI_MENUS=[{g:"Portal Wali Murid",items:[
+  ["waliBeranda","🏠","Beranda Anak"],["waliNilai","📊","Nilai & Perkembangan"],
+  ["waliAbsen","✅","Absensi"],["waliTugas","📌","Tugas & PR"],
+  ["waliCatatan","📝","Catatan Guru"],["waliLes","📖","Les Membaca"],
+  ["waliAgenda","🗓️","Agenda & Pengumuman"],["waliProfil","👤","Profil Wali & Anak"]]}];
+var origBuildNav=buildNav;
+buildNav=function(){
+  if(state.role!=="Wali Murid"){origBuildNav();return}
+  var side=$("side");
+  side.innerHTML=WALI_MENUS.map(function(g){return "<h4>"+g.g+"</h4>"+g.items.map(function(it){
+    return '<button data-v="'+it[0]+'" class="'+(state.view===it[0]?"on":"")+'"><span>'+it[1]+"</span>"+it[2]+"</button>"}).join("")}).join("")
+   +'<div class="note" style="margin:16px 4px">Portal wali hanya untuk melihat data anak Anda sendiri.</div>'
+   +'<button class="btn ghost" style="width:calc(100% - 8px);margin:0 4px" onclick="logoutApp()">Keluar</button>';
+  side.querySelectorAll("button[data-v]").forEach(function(b){b.onclick=function(){go(b.dataset.v);
+    side.classList.remove("open");var sc=$("scrim");if(sc)sc.classList.remove("open")}});
+};
+function nilaiAnakPerMapel(){
+  var hasil={};
+  MAPEL_NILAI.forEach(function(m){
+    hasil[m]=(waliData.nilaiPertemuan||[]).filter(function(p){return p.mapel===m})
+      .slice().sort(function(a,b){return a.pertemuan-b.pertemuan});
+  });
+  return hasil;
+}
+function grafikPertemuan(list){
+  if(!list.length)return '<p class="mut">Belum ada nilai pertemuan.</p>';
+  var w=320,h=110,pad=24;
+  var titik=list.map(function(p,i){
+    var x=list.length===1?w/2:pad+i*(w-2*pad)/(list.length-1);
+    var y=h-pad-(p.nilai/100)*(h-2*pad);
+    return [x,y,p];
+  });
+  var garis=titik.map(function(t){return t[0].toFixed(1)+","+t[1].toFixed(1)}).join(" ");
+  return '<svg viewBox="0 0 '+w+" "+h+'" style="width:100%;max-width:520px;background:#f4faf5;border:1px solid var(--line);border-radius:12px" role="img" aria-label="Grafik nilai per pertemuan">'
+   +'<line x1="'+pad+'" y1="'+(h-pad)+'" x2="'+(w-pad)+'" y2="'+(h-pad)+'" stroke="#b9d2bf"/>'
+   +(list.length>1?'<polyline points="'+garis+'" fill="none" stroke="#0b5d3b" stroke-width="3" stroke-linejoin="round"/>':"")
+   +titik.map(function(t){return '<circle cx="'+t[0]+'" cy="'+t[1]+'" r="5" fill="#0b5d3b"/><text x="'+t[0]+'" y="'+(t[1]-10)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#073d27">'+t[2].nilai+'</text><text x="'+t[0]+'" y="'+(h-6)+'" text-anchor="middle" font-size="11" fill="#5c7263">P'+t[2].pertemuan+"</text>"}).join("")
+   +"</svg>";
+}
+VIEWS.waliBeranda=function(){
+  var a=waliData.anak,per=nilaiAnakPerMapel();
+  var total=(waliData.nilaiPertemuan||[]).length;
+  var terakhir=MAPEL_NILAI.map(function(m){var l=per[m];return [m,l.length?l[l.length-1]:null]});
+  var ket={H:"Hadir",S:"Sakit",I:"Izin",A:"Alpa"};
+  $("main").innerHTML=head("Beranda Anak","Perkembangan "+esc(a.nama)+" • Kelas "+esc(a.kelas)+" • NISN "+esc(a.nisn))
+   +'<div class="grid g4">'
+   +'<div class="card stat"><div class="n">'+total+'</div><div class="l">Pertemuan sudah dinilai</div></div>'
+   +'<div class="card stat"><div class="n">'+esc(ket[waliData.absenHariIni]||"-")+'</div><div class="l">Kehadiran terakhir</div></div>'
+   +'<div class="card stat"><div class="n">'+(waliData.tugas||[]).filter(function(t){return t.status!=="Selesai"}).length+'</div><div class="l">Tugas & PR berjalan</div></div>'
+   +'<div class="card stat"><div class="n">'+esc(a.kelas)+'</div><div class="l">Kelas anak</div></div></div>'
+   +'<div class="card"><h3>Nilai pertemuan terakhir per mata pelajaran</h3>'
+   +terakhir.map(function(x){return '<div class="bar-row"><span>'+x[0]+'</span><span class="bar"><i class="'+(x[1]&&x[1].nilai<waliData.kkm?"low":"")+'" style="width:'+(x[1]?x[1].nilai:0)+'%"></i></span><b>'+(x[1]?x[1].nilai+" (P"+x[1].pertemuan+")":"—")+"</b></div>"}).join("")
+   +'<p class="mut">Data diterbitkan guru pada '+esc(fmtTime(waliData.diterbitkanPada))+'. Nilai ditampilkan per pertemuan, bukan digabung menjadi satu.</p></div>'
+   +'<div class="card"><h3>Catatan guru terbaru</h3>'+((waliData.catatan||[]).length
+     ?'<ul class="clean">'+waliData.catatan.slice(0,3).map(function(c){return "<li>"+esc(c.isi)+"<br><span class='mut'>"+esc(c.tgl)+"</span></li>"}).join("")+"</ul>"
+     :'<p class="mut">Belum ada catatan guru.</p>')+"</div>";
+};
+VIEWS.waliNilai=function(){
+  var per=nilaiAnakPerMapel();
+  $("main").innerHTML=head("Nilai & Perkembangan","Nilai "+esc(waliData.anak.nama)+" per pertemuan untuk tiap mata pelajaran.")
+   +MAPEL_NILAI.map(function(m){
+     var list=per[m];
+     var awal=list.length?list[0].nilai:null,akhir=list.length?list[list.length-1].nilai:null;
+     var beda=(awal!==null&&akhir!==null)?akhir-awal:0;
+     var rows=list.map(function(p,i){
+       var d=i===0?"—":(p.nilai-list[i-1].nilai>0?"▲ +"+(p.nilai-list[i-1].nilai):p.nilai-list[i-1].nilai<0?"▼ "+(p.nilai-list[i-1].nilai):"tetap");
+       return "<tr><td>Pertemuan "+p.pertemuan+"</td><td>"+esc(p.tanggal||"-")+"</td><td>"+esc(p.materi||"-")+"</td><td>"+esc(p.jenis||"-")
+        +"</td><td><b>"+p.nilai+"</b>"+(p.nilai<waliData.kkm?' <span class="pill warn">di bawah KKM</span>':"")+"</td><td>"+d+"</td></tr>";
+     }).join("");
+     return '<div class="card"><h3>'+m+'</h3>'
+      +(list.length?'<p>Nilai pertemuan terakhir: <b>'+akhir+'</b> • Perkembangan sejak pertemuan pertama: <b>'+(beda>0?"naik +"+beda:beda<0?"turun "+beda:"tetap")+"</b></p>"+grafikPertemuan(list)
+        :'<p class="mut">Belum ada nilai pertemuan untuk mata pelajaran ini.</p>')
+      +'<div class="tblwrap"><table><thead><tr><th>Pertemuan</th><th>Tanggal</th><th>Materi</th><th>Jenis</th><th>Nilai</th><th>Perubahan</th></tr></thead><tbody>'
+      +(rows||'<tr><td colspan="6">Belum ada data.</td></tr>')+"</tbody></table></div></div>";
+   }).join("");
+};
+VIEWS.waliAbsen=function(){
+  var ket={H:"Hadir",S:"Sakit",I:"Izin",A:"Alpa"};
+  var rows=(waliData.absensi||[]).slice().sort(function(a,b){return b.tanggal.localeCompare(a.tanggal)})
+    .map(function(a){return "<tr><td>"+esc(a.tanggal)+"</td><td>"+esc(ket[a.status]||a.status)+"</td></tr>"}).join("");
+  $("main").innerHTML=head("Absensi","Kehadiran "+esc(waliData.anak.nama)+".")
+   +'<div class="card"><p>Kehadiran terakhir: <b>'+esc(ket[waliData.absenHariIni]||"-")+'</b></p>'
+   +'<div class="tblwrap"><table><thead><tr><th>Tanggal</th><th>Kehadiran</th></tr></thead><tbody>'
+   +(rows||'<tr><td colspan="2">Riwayat absensi harian belum diterbitkan guru.</td></tr>')+"</tbody></table></div></div>";
+};
+VIEWS.waliTugas=function(){
+  $("main").innerHTML=head("Tugas & PR","Tugas kelas "+esc(waliData.anak.kelas)+".")
+   +'<div class="card">'+((waliData.tugas||[]).length?'<ul class="clean">'+waliData.tugas.map(function(t){
+     return "<li><b>"+esc(t.judul)+"</b><br><span class='mut'>Tempo "+esc(t.tempo)+" • "+esc(t.status)+"</span></li>"}).join("")+"</ul>"
+     :'<p class="mut">Belum ada tugas.</p>')+"</div>";
+};
+VIEWS.waliCatatan=function(){
+  $("main").innerHTML=head("Catatan Guru","Catatan perkembangan "+esc(waliData.anak.nama)+".")
+   +'<div class="card">'+((waliData.catatan||[]).length?'<ul class="clean">'+waliData.catatan.map(function(c){
+     return "<li>"+esc(c.isi)+"<br><span class='mut'>"+esc(c.tgl)+"</span></li>"}).join("")+"</ul>"
+     :'<p class="mut">Belum ada catatan guru.</p>')+"</div>";
+};
+VIEWS.waliLes=function(){
+  $("main").innerHTML=head("Les Membaca","Perkembangan membaca kelas 1 sampai 3.")
+   +'<div class="card">'+((waliData.les||[]).length
+     ?'<div class="tblwrap"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Tahap Membaca</th><th>Kemajuan</th></tr></thead><tbody>'
+      +waliData.les.map(function(r){return "<tr><td>"+esc(r[0])+"</td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td><td>"+esc(r[3])+"</td></tr>"}).join("")
+      +"</tbody></table></div>"
+     :'<p class="mut">Les membaca khusus kelas 1–3, atau datanya belum diterbitkan guru.</p>')+"</div>";
+};
+VIEWS.waliAgenda=function(){
+  $("main").innerHTML=head("Agenda & Pengumuman","Agenda sekolah dan pengumuman untuk wali murid.")
+   +'<div class="card"><h3>Agenda</h3>'+((waliData.agenda||[]).length?'<ul class="clean">'+waliData.agenda.map(function(a){
+     return "<li><b>"+esc(a.judul)+"</b><br><span class='mut'>"+esc(a.tgl)+" • "+esc(a.ket)+"</span></li>"}).join("")+"</ul>":'<p class="mut">Belum ada agenda.</p>')+"</div>"
+   +'<div class="card"><h3>Pengumuman</h3>'+((waliData.pengumuman||[]).length?'<ul class="clean">'+waliData.pengumuman.map(function(p){
+     return "<li><b>"+esc(p.judul)+"</b><br><span class='mut'>"+esc(p.isi)+"</span></li>"}).join("")+"</ul>":'<p class="mut">Belum ada pengumuman.</p>')+"</div>";
+};
+VIEWS.waliProfil=function(){
+  var a=waliData.anak;
+  $("main").innerHTML=head("Profil Wali & Anak","Satu akun wali hanya untuk satu anak.")
+   +'<div class="card"><table><tbody>'
+   +"<tr><th>Email wali</th><td>"+esc(me.email)+"</td></tr>"
+   +"<tr><th>Nama anak</th><td>"+esc(a.nama)+"</td></tr>"
+   +"<tr><th>Kelas</th><td>"+esc(a.kelas)+"</td></tr>"
+   +"<tr><th>NISN</th><td>"+esc(a.nisn)+"</td></tr>"
+   +"<tr><th>Sekolah</th><td>SD Bina Bangsa 01</td></tr>"
+   +"<tr><th>Data diterbitkan</th><td>"+esc(fmtTime(waliData.diterbitkanPada))+"</td></tr>"
+   +'</tbody></table><div style="margin-top:14px"><button class="btn ghost" onclick="logoutApp()">Keluar</button></div></div>';
+};
+function masukPortalWali(snap){
+  waliData=snap;state.role="Wali Murid";state.rombel=snap.anak.kelas;state.email=me.email;
+  try{localStorage.setItem("wali-snapshot-v1",JSON.stringify({email:me.email,snap:snap}))}catch(e){}
+  $("login").style.display="none";$("app").style.display="block";
+  var ul=$("userLine");if(ul)ul.textContent=me.email+" • Wali Murid • "+snap.anak.nama+" kelas "+snap.anak.kelas;
+  setStatus("Data anak diterbitkan guru • "+fmtTime(snap.diterbitkanPada));
+  buildNav();go("waliBeranda");toast("Selamat datang, Wali Murid "+snap.anak.nama);
+}
+function bukaSnapshotWali(snap){
+  var nisn=$("waliNisn").value,kode=$("waliKode").value;
+  var err=validasiSnapshot(snap,me.email,nisn,kode);
+  if(err){toast(err);var m=$("waliMsg");if(m)m.textContent=err;return}
+  masukPortalWali(snap);
+}
+window.startWali=function(){
+  waliMode=true;
+  if(CONFIGURED&&location.protocol.indexOf("http")===0){startGoogle();return}
+  var e=(($("email")&&$("email").value)||"").trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){toast("Isi email pribadi wali dulu di kolom email");if($("email"))$("email").focus();return}
+  me={email:e,name:""};mode="local";tampilkanFormWali();
+};
+function tampilkanFormWali(){
+  $("googleBox").style.display="none";
+  ["noFileBox","roleBox","waitingBox"].forEach(function(id){if($(id))$(id).style.display="none"});
+  $("waliBox").style.display="block";
+  $("waliEmail").textContent=me.email;
+  var simpan=null;try{simpan=JSON.parse(localStorage.getItem("wali-snapshot-v1")||"null")}catch(e){}
+  var b=$("waliTersimpanBtn");
+  if(b)b.style.display=(simpan&&simpan.email===me.email)?"block":"none";
+}
+window.waliDariBerkas=function(input){
+  if(!input.files.length)return;
+  var r=new FileReader();
+  r.onload=function(){try{bukaSnapshotWali(JSON.parse(String(r.result)))}catch(e){toast("Berkas tidak bisa dibaca. Pilih file data-wali-<NISN>.json dari guru.")}};
+  r.readAsText(input.files[0]);
+};
+window.waliDariTersimpan=function(){
+  var simpan=null;try{simpan=JSON.parse(localStorage.getItem("wali-snapshot-v1")||"null")}catch(e){}
+  if(!simpan){toast("Belum ada data anak tersimpan di perangkat ini");return}
+  bukaSnapshotWali(simpan.snap);
+};
+window.waliDariDrive=function(){
+  var nisn=$("waliNisn").value.trim();
+  if(!nisn){toast("Isi NISN anak dulu");return}
+  if(mode!=="drive"||!token){toast("Pilih berkas data anak dari perangkat ini");return}
+  findFile("data-wali-"+nisn+".json","application/json").then(function(f){
+    if(f)return downloadJson(f.id).then(bukaSnapshotWali);
+    if(CFG.GOOGLE_API_KEY&&CFG.GOOGLE_APP_ID){pilihFileWaliPicker();return}
+    var m=$("waliMsg");if(m)m.textContent="File data anak belum terlihat di Drive Anda. Unduh file data-wali-"+nisn+".json dari Drive/email guru, lalu pilih berkasnya dengan tombol di bawah.";
+    toast("File data anak belum terlihat, pilih berkas unduhannya ya");
+  }).catch(function(e){toast("Gagal membuka data anak: "+e.message)});
+};
+function pilihFileWaliPicker(){
+  function open(){
+    var view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes("application/json");
+    new google.picker.PickerBuilder().setAppId(CFG.GOOGLE_APP_ID).setOAuthToken(token)
+      .setDeveloperKey(CFG.GOOGLE_API_KEY).addView(view)
+      .setCallback(function(data){
+        if(data.action===google.picker.Action.PICKED&&data.docs&&data.docs[0])
+          downloadJson(data.docs[0].id).then(bukaSnapshotWali)
+            .catch(function(e){toast("Gagal membuka file pilihan: "+e.message)});
+      }).build().setVisible(true);
+  }
+  if(window.google&&google.picker)open();
+  else{var s=document.createElement("script");s.src="https://apis.google.com/js/api.js";
+    s.onload=function(){gapi.load("picker",open)};document.head.appendChild(s)}
+}
+window.__waliTest={migrasiNilaiLama:migrasiNilaiLama,snapshotAnak:snapshotAnak,
+  validasiSnapshot:validasiSnapshot,prosesImportPertemuan:prosesImportPertemuan,
+  pertemuanBerikut:pertemuanBerikut,simpanPertemuan:simpanPertemuan,pastikanDB:pastikanDB,
+  setDB:function(d){DB=d},getDB:function(){return DB}};
 
 /* ---------- inisialisasi tampilan login ---------- */
 function init(){
