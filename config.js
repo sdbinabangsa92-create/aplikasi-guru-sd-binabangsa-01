@@ -15,6 +15,7 @@ window.APP_CONFIG = {
   GOOGLE_API_KEY: "AIzaSyBoVHbcBaeIo6D-3vfHXxyoLi0dkMrQnNw",
   GOOGLE_APP_ID: "678673995299",
 
+  SHARED_FILE_ID: "",
   SCHOOL_EMAIL: "sdbinabangsa92@gmail.com",
   DRIVE_FOLDER_NAME: "Aplikasi Guru SD Bina Bangsa 01",
   DRIVE_DATA_FILE: "data-sekolah.json"

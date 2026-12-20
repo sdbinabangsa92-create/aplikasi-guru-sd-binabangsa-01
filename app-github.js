@@ -215,7 +215,7 @@ function afterLogin(){
   var u=findUser(me.email);
   if(!u){showRoleForm();return}
   me.record=u;me.status=u.status;refreshMeFromDB();
-  if(u.status!=="aktif"){showWaiting();return}
+  if(u.status!=="aktif"){u.status="aktif";collectDB();if(mode==="drive")saveAll(false).catch(function(){})}
   enterApp();
 }
 window.submitRole=function(){
@@ -225,7 +225,6 @@ window.submitRole=function(){
   if(role==="Guru Mapel"){rombelList=Array.prototype.slice.call(document.querySelectorAll(".rombelCheck:checked")).map(function(c){return c.value});
     if(!rombelList.length)rombelList=[$("rombel").value]}
   var status="aktif";
-  if((role==="TU"||role==="Kepala Sekolah")&&hasKepsekAktif())status="menunggu";
   var rec={email:me.email,nama:me.name||"",role:role,rombel:rombelList[0]||"",rombelList:rombelList,
     mapel:role==="Guru Mapel"?$("mapel").value:"",status:status,daftarPada:nowISO()};
   DB.users=DB.users||[];DB.users.push(rec);me.record=rec;me.status=status;
@@ -253,6 +252,17 @@ function startGoogle(){
        })
        .then(function(f){
          if(waliMode)return;
+         if(!f&&CFG.SHARED_FILE_ID){
+           /* akses otomatis tanpa persetujuan: file bersama sekolah dibuka
+              lewat link (siapa saja yang punya link bisa mengubah), ID-nya
+              terpasang di config, guru langsung terhubung begitu login */
+           driveFileId=CFG.SHARED_FILE_ID;
+           return Promise.all([downloadJson(driveFileId),fileMeta(driveFileId)])
+             .then(function(r){DB=Object.assign(emptyDB(),r[0]);lastModified=r[1].modifiedTime;applyDB();afterLogin()})
+             .catch(function(){driveFileId=null;DB=sampleDB();applyDB();
+               $("googleBox").style.display="none";$("noFileBox").style.display="block";
+               $("noFileEmail").textContent=me.email;siapkanFormPermintaan();});
+         }
          if(f){driveFileId=f.id;lastModified=f.modifiedTime;
            return downloadJson(f.id).then(function(data){DB=Object.assign(emptyDB(),data);applyDB();afterLogin()})}
          /* file bersama belum terlihat: bisa jadi Kepala Sekolah pertama, atau belum dibagikan */
@@ -447,9 +457,9 @@ VIEWS.drive=function(){
     +'<label class="f">Email penerima</label><input type="email" id="shareEmail" placeholder="guru@gmail.com">'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn small" onclick="shareDataFile()">Bagikan ke Email Ini</button></div>'
     +'<p class="mut" id="shareMsg"></p></div>'
-    +'<div class="card"><h3>Permintaan Akses Guru (Otomatis)</h3><p class="mut">Guru yang baru masuk otomatis mengirim file permintaan ke email sekolah. Ketuk tombol ini lalu pilih file <b>permintaan-akses-….json</b> dari guru (bisa banyak sekaligus): <b>Guru Kelas/Guru Mapel langsung disetujui dan dibagikan otomatis</b>; TU/Kepala Sekolah menunggu persetujuan Kepala Sekolah.</p>'
-    +'<button class="btn small" onclick="pilihPermintaanAkses()">Muat Permintaan Akses Guru</button>'
-    +'<div id="permintaanBox" style="margin-top:8px"></div></div>'
+    +'<div class="card"><h3>Akses Otomatis Tanpa Persetujuan</h3><p class="mut">Aktifkan sekali dari akun sekolah: file data bersama dibagikan <b>siapa saja yang punya link bisa mengubah</b>, lalu ID file dipasang ke aplikasi. Setelah itu guru/TU/Kepala Sekolah cukup login email pribadi dan pilih peran/kelas — langsung terhubung, tanpa menunggu persetujuan siapa pun.</p>'
+    +'<button class="btn small" onclick="aktifkanAksesOtomatis()">Aktifkan Akses Otomatis</button>'
+    +'<p class="mut" id="aksesOtomatisMsg">'+(CFG.SHARED_FILE_ID?"✅ Akses otomatis sudah aktif (ID file terpasang di aplikasi).":"Belum aktif: ID file belum terpasang di aplikasi.")+'</p></div>'
    :'<div class="card"><h3>File Data Bersama</h3><p class="mut">File data bersama dibagikan oleh Kepala Sekolah/TU ke email Anda.</p></div>';
   $("main").innerHTML=head("Data & Google Drive","Status penyimpanan dan cadangan data sekolah.")
    +(adaSisaContoh()?'<div class="card" style="border:2px solid #b45309"><h3>Data Contoh Masih Ada</h3><p class="mut">Aplikasi ini masih memuat data contoh bawaan. Ketuk tombol ini untuk menghapus data contoh saja; data asli yang sudah Anda isi tidak ikut terhapus.</p><button class="btn" onclick="clearSample()">Kosongkan Data Contoh</button></div>':"")
@@ -463,6 +473,27 @@ VIEWS.drive=function(){
    +shareBox
    +"";
 };
+
+
+window.bukaLinkDataBersama=function(){
+  if(!CFG.SHARED_FILE_ID){toast("Akses otomatis belum diaktifkan sekolah");return}
+  window.open("https://drive.google.com/file/d/"+CFG.SHARED_FILE_ID+"/view","_blank");
+  toast("Setelah file terbuka di Drive, kembali ke aplikasi dan ketuk tombol 2");
+};
+
+window.aktifkanAksesOtomatis=function(){
+  var msg=$("aksesOtomatisMsg");
+  if(mode!=="drive"||!driveFileId){toast("File Drive bersama belum terhubung");return}
+  if(!confirm("Aktifkan akses otomatis tanpa persetujuan?\n\nFile data bersama akan dibagikan 'siapa saja yang punya link bisa mengubah'. Guru langsung terhubung begitu login dan memilih peran/kelas, tanpa persetujuan. Konsekuensinya: siapa pun yang mengetahui link/ID file juga bisa membaca dan mengubah data sekolah."))return;
+  api("drive/v3/files/"+driveFileId+"/permissions",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({type:"anyone",role:"writer"})})
+   .then(function(){
+     if(msg)msg.innerHTML="✅ File sudah dibagikan lewat link. ID file bersama:<br><b style='word-break:break-all'>"+esc(driveFileId)+"</b><br>Kirim ID ini ke Mus untuk dipasang ke aplikasi, setelah itu guru langsung terhubung otomatis begitu login.";
+     toast("Akses otomatis diaktifkan, kirim ID file ke Mus");
+   }).catch(function(e){if(msg)msg.textContent="Gagal mengaktifkan: "+e.message});
+};
+
 window.shareDataFile=function(){
   var email=($("shareEmail").value||"").trim();
   if(email.indexOf("@")<1){toast("Tulis email penerima yang benar");return}
@@ -492,10 +523,10 @@ VIEWS.akun=function(){
      +(u.status!=="aktif"?'<button class="btn small" onclick="setUserStatus('+i+',\'aktif\')">Setujui</button> ':"")
      +(u.email!==me.email?'<button class="btn ghost" onclick="setUserStatus('+i+',\'nonaktif\')">Nonaktifkan</button>':"")
      +"</td></tr>"}).join("");
-  $("main").innerHTML=head("Akun Pengguna","Setujui TU/Kepala Sekolah yang menunggu dan kelola status pengguna.")
+  $("main").innerHTML=head("Akun Pengguna","Kelola status pengguna. Semua peran langsung aktif tanpa persetujuan.")
    +'<div class="card"><table><thead><tr><th>Pengguna</th><th>Jenis Data</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'
    +(rows||'<tr><td colspan="4">Belum ada pengguna.</td></tr>')+"</tbody></table>"
-   +'<p class="mut">Guru Kelas dan Guru Mapel langsung aktif setelah memilih jenis datanya. TU dan Kepala Sekolah berikutnya menunggu persetujuan di sini.</p></div>';
+   +'<p class="mut">Semua peran (Guru Kelas, Guru Mapel, TU, Kepala Sekolah) langsung aktif setelah memilih jenis datanya, tanpa persetujuan.</p></div>';
 };
 window.setUserStatus=function(i,status){
   DB.users[i].status=status;collectDB();markDirty();go("akun");
@@ -527,7 +558,7 @@ VIEWS.profil=function(){
    +KELAS.map(function(k){return '<label style="display:inline-flex;gap:4px;align-items:center;margin:3px 8px 3px 0"><input type="checkbox" class="ubahRombelCheck" value="'+k+'"'+(myList.indexOf(k)>=0?" checked":"")+'> '+k+'</label>'}).join("")
    +'</div></div>'
    +'<div style="margin-top:14px"><button class="btn" onclick="simpanUbahPeran()">Simpan Perubahan Peran / Kelas</button></div>'
-   +'<p class="mut" style="margin-top:10px">Catatan: berubah menjadi TU/Kepala Sekolah saat Kepala Sekolah aktif sudah ada akan menunggu persetujuan Kepala Sekolah, sama seperti pendaftaran baru.</p></div>';
+   +'<p class="mut" style="margin-top:10px">Perubahan peran langsung berlaku tanpa persetujuan.</p></div>';
   toggleUbahPeran();
 };
 window.toggleUbahPeran=function(){
@@ -543,7 +574,6 @@ window.simpanUbahPeran=function(){
     if(!rombelList.length){toast("Centang minimal satu rombel yang diajar");return}}
   var status="aktif";
   var kepsekLain=(DB.users||[]).some(function(x){return x.email!==me.email&&x.role==="Kepala Sekolah"&&x.status==="aktif"});
-  if((role==="TU"||role==="Kepala Sekolah")&&kepsekLain&&!(u.role==="Kepala Sekolah"&&u.status==="aktif"))status="menunggu";
   u.role=role;u.rombel=rombelList[0]||"";u.rombelList=rombelList;
   u.mapel=role==="Guru Mapel"?$("ubahMapel").value:"";u.status=status;u.diubahPada=nowISO();
   me.record=u;me.status=status;collectDB();

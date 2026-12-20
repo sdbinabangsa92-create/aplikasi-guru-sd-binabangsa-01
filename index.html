@@ -142,7 +142,7 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
   </div>
   <div id="noFileBox" style="display:none">
    <p>Anda masuk sebagai <b id="noFileEmail"></b>, tetapi file data bersama sekolah belum terlihat di Drive Anda.</p>
-   <div class="note">File data bersama sekolah belum dibagikan ke email Anda. <b>Pilih peran dan kelas Anda di bawah, lalu ketuk Kirim Permintaan Akses</b> — permintaan Anda otomatis terkirim ke Drive sekolah. Setelah disetujui Kepala Sekolah/TU, masuk lagi dan ketuk <b>Pilih File Data yang Dibagikan</b>.</div>
+   <div class="note">File data bersama sekolah belum dibagikan ke email Anda. <b>Pilih peran dan kelas Anda di bawah, lalu ketuk Kirim Permintaan Akses</b> — permintaan Anda otomatis terkirim ke Drive sekolah. Setelah akses otomatis diaktifkan sekolah, masuk lagi dan ketuk <b>Pilih File Data yang Dibagikan</b>.</div>
    <label class="f" for="reqRole">Saya masuk sebagai</label>
    <select id="reqRole" onchange="toggleReqRole()"><option>Guru Kelas</option><option>Guru Mapel</option><option>TU</option><option>Kepala Sekolah</option></select>
    <div id="reqRombelWrap"><label class="f" for="reqRombel">Rombel yang diampu</label><select id="reqRombel"></select></div>
@@ -151,7 +151,8 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
    <label class="f" for="reqRombelMapel">Rombel yang diajar (pisahkan koma, contoh 4A,4B,5A)</label><input id="reqRombelMapel" placeholder="4A,4B,5A"></div>
    <button class="btn" type="button" style="margin-top:12px" onclick="kirimPermintaanAkses()">Kirim Permintaan Akses Otomatis</button>
    <p class="mut" id="reqMsg"></p>
-   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="pickSharedFile()">Sudah Disetujui? Pilih File Data yang Dibagikan</button>
+   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="bukaLinkDataBersama()">1) Buka Link File Data Bersama Sekolah</button>
+   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="pickSharedFile()">2) Pilih File Data yang Dibagikan</button>
    <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="createSharedFile()">Saya Kepala Sekolah Pertama — Buat File Data Bersama</button>
   </div>
   <div id="waliBox" style="display:none">
