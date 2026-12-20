@@ -136,6 +136,7 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
    <label class="f" for="email">Atau coba mode lokal (email pribadi, data hanya di perangkat ini)</label>
    <input type="email" id="email" placeholder="namaanda@gmail.com" autocomplete="email">
    <button class="btn ghost" id="localBtn" type="button" style="width:100%;margin-top:10px">Coba Mode Lokal</button>
+    <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="gantiEmail()">Ganti Email / Hapus Email Teringat</button>
    <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="startWali()">👨‍👩‍👧 Masuk sebagai Wali Murid</button>
    <p class="mut center" style="margin-top:8px">Wali murid masuk dengan email pribadi + NISN anak + kode penghubung dari guru. Satu akun hanya untuk satu anak.</p>
    <button class="btn ghost" id="installBtn" type="button" style="width:100%;margin-top:10px;display:none">📲 Instal Aplikasi di HP</button>
@@ -154,6 +155,7 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
    <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="bukaLinkDataBersama()">1) Buka Link File Data Bersama Sekolah</button>
    <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="pickSharedFile()">2) Pilih File Data yang Dibagikan</button>
    <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="createSharedFile()">Saya Kepala Sekolah Pertama — Buat File Data Bersama</button>
+   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="gantiEmail()">Ganti Email</button>
   </div>
   <div id="waliBox" style="display:none">
    <p>Anda masuk sebagai wali murid <b id="waliEmail"></b>. Isi data anak Anda:</p>
@@ -167,14 +169,18 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
    <button class="btn ghost" id="waliTersimpanBtn" type="button" style="width:100%;margin-top:10px;display:none" onclick="waliDariTersimpan()">Buka Data Anak Tersimpan di Perangkat Ini</button>
    <p class="mut" id="waliMsg"></p>
    <div class="note">Satu akun wali hanya untuk satu anak. Data yang terlihat hanya data anak Anda sendiri, dan wali tidak bisa mengubah data.</div>
+   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="gantiEmail()">Ganti Email</button>
    <button class="btn ghost" type="button" style="width:100%" onclick="logoutApp()">Keluar</button>
   </div>
   <div id="waitingBox" style="display:none">
    <p id="waitingText"></p>
+   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="gantiEmail()">Ganti Email</button>
    <button class="btn ghost" type="button" style="width:100%" onclick="logoutApp()">Keluar</button>
   </div>
   <div id="roleBox" style="display:none">
    <p>Anda masuk sebagai <b id="roleEmail"></b>. Pilih jenis data Anda:</p>
+   <p class="mut">Bukan email Anda? Ketuk Ganti Email, lalu masuk dengan email guru Anda. Data aplikasi tidak hilang.</p>
+   <button class="btn ghost" type="button" style="width:100%;margin-top:10px" onclick="gantiEmail()">Ganti Email</button>
    <div class="note" id="firstNote" style="display:none">Belum ada Kepala Sekolah aktif. <b>Kepala Sekolah pertama</b> sebaiknya masuk lebih dulu agar bisa menyetujui TU/Kepala Sekolah berikutnya dan membagikan file data ke guru.</div>
   <label class="f">Saya masuk sebagai</label>
   <div class="roles" id="roles">

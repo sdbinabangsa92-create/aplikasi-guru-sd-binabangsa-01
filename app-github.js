@@ -436,6 +436,22 @@ window.startLocal=function(){
   mode="local";me={email:e,name:""};
   DB=loadLocal()||sampleDB();applyDB();afterLogin();
 };
+window.gantiEmail=function(){
+  if(!confirm("Ganti email? Email yang teringat di perangkat ini akan dihapus supaya Anda bisa masuk dengan email lain. Data aplikasi tidak hilang."))return;
+  waliMode=false;waliData=null;
+  try{localStorage.removeItem(LS_USER)}catch(e){}
+  if(mode==="local"&&DB){try{saveLocal()}catch(e){}}
+  else if(dirty&&state.role!=="Wali Murid"){try{saveAll(false).catch(function(){})}catch(e){}}
+  if(token&&window.google&&google.accounts)google.accounts.oauth2.revoke(token,function(){});
+  token=null;me=null;DB=null;driveFileId=null;backupFileId=null;dirty=false;
+  var ei=$("email");if(ei)ei.value="";
+  $("app").style.display="none";$("login").style.display="grid";
+  $("googleBox").style.display="block";$("roleBox").style.display="none";
+  $("waitingBox").style.display="none";$("noFileBox").style.display="none";
+  if($("waliBox"))$("waliBox").style.display="none";
+  toast("Email teringat dihapus. Silakan masuk dengan email guru Anda.");
+  if(ei)ei.focus();
+};
 window.logoutApp=function(){
   if(!confirm("Keluar dari aplikasi?"))return;
   waliMode=false;waliData=null;
@@ -547,6 +563,9 @@ VIEWS.profil=function(){
    +(state.role==="Guru Mapel"?"<tr><th>Mata pelajaran</th><td>"+esc(state.mapel)+"</td></tr>":"")
    +"<tr><th>Sekolah</th><td>SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa</td></tr>"
    +'</tbody></table></div>'
+   +'<div class="card"><h3>Ganti Email</h3>'
+   +'<p class="mut">Masuk dengan email yang salah? Ketuk tombol ini untuk menghapus email teringat di perangkat ini, lalu masuk lagi dengan email guru Anda. Data aplikasi tidak hilang.</p>'
+   +'<button class="btn ghost" onclick="gantiEmail()">Ganti Email</button></div>'
    +'<div class="card"><h3>Ubah Peran / Kelas</h3>'
    +'<p class="mut">Salah memilih kelas atau peran saat login? Perbaiki di sini. Email tetap sama dan data sekolah tidak hilang.</p>'
    +'<label class="f" for="ubahRole">Peran</label><select id="ubahRole" onchange="toggleUbahPeran()">'
