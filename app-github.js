@@ -470,6 +470,7 @@ VIEWS.drive=function(){
    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" onclick="saveAll(true)">Simpan Sekarang</button>'
    +'<button class="btn ghost" onclick="reloadFromDrive()">Muat Ulang dari Drive</button>'
    +'<button class="btn ghost" onclick="downloadBackupJson()">Unduh Cadangan JSON</button></div></div>'
+   +kartuKirimDrive()
    +shareBox
    +"";
 };
@@ -1147,10 +1148,230 @@ function pilihFileWaliPicker(){
   else{var s=document.createElement("script");s.src="https://apis.google.com/js/api.js";
     s.onload=function(){gapi.load("picker",open)};document.head.appendChild(s)}
 }
+
+/*KIRIM-DRIVE-MULAI*/
+/* ===== KIRIM DATA APK KE DRIVE SEKOLAH =====
+   Login Google di dalam WebView APK diblokir Google, jadi pengiriman
+   dilakukan bertahap dan manual (bukan sinkron otomatis):
+   1) Di APK, guru menyiapkan file kiriman JSON berisi data ruang
+      lingkupnya saja (kelas/mapel yang diampu; TU/Kepala Sekolah semua).
+   2) Guru membuka versi web di Chrome, login Google, lalu menggabungkan
+      file kiriman itu. Penggabungan per NISN/pertemuan, tidak menimpa
+      data kelas lain. Data di HP tidak hilang. */
+var WEB_SEKOLAH_URL="https://sdbinabangsa92-create.github.io/aplikasi-guru-sd-binabangsa-01/";
+function kelasRuangLingkup(info){
+  if(!info||info.role==="TU"||info.role==="Kepala Sekolah")return null; /* null = semua kelas */
+  if(info.role==="Guru Mapel")return (info.rombelList&&info.rombelList.length)?info.rombelList.slice():[info.rombel];
+  return [info.rombel];
+}
+function buatPaketKirim(db,info){
+  db=db||{};info=info||{};
+  var kelasList=kelasRuangLingkup(info);
+  function diKelas(k){return !kelasList||kelasList.indexOf(k)>=0}
+  var siswaKirim=(db.siswa||[]).filter(function(s){return diKelas(s.kelas)});
+  var nisnSet={},namaSet={};
+  siswaKirim.forEach(function(s){if(s.nisn)nisnSet[String(s.nisn)]=1;if(s.nama)namaSet[s.nama]=1});
+  var mapelSaja=info.role==="Guru Mapel"?info.mapel:null;
+  var nilaiKirim=(db.nilaiPertemuan||[]).filter(function(p){
+    return diKelas(p.kelas)&&(!mapelSaja||p.mapel===mapelSaja)}).map(function(p){
+    var nilai={};Object.keys(p.nilai||{}).forEach(function(n){
+      if(!kelasList||nisnSet[String(n)])nilai[n]=p.nilai[n]});
+    return Object.assign({},p,{nilai:nilai})});
+  function sigList(list,saring){return (list||[]).filter(saring)}
+  var data={
+    siswa:siswaKirim,
+    nilaiPertemuan:nilaiKirim,
+    jurnal:sigList(db.jurnal,function(j){return diKelas(j.kelas)&&(!mapelSaja||j.mapel===mapelSaja)}),
+    tugas:sigList(db.tugas,function(t){return diKelas(t.kelas)}),
+    catatan:sigList(db.catatan,function(c){return !kelasList||namaSet[c.siswa]}),
+    absenRiwayat:sigList(db.absenRiwayat,function(a){return !kelasList||nisnSet[String(a.nisn)]}),
+    waliLinks:sigList(db.waliLinks,function(l){return !kelasList||nisnSet[String(l.nisn)]}),
+    paketSoal:sigList(db.paketSoal,function(p){return !p.contoh&&(diKelas(p.kelas)||(info.email&&p.dibuatOleh===info.email))}),
+    agenda:(db.agenda||[]).slice(),
+    pengumuman:(db.pengumuman||[]).slice(),
+    inventaris:kelasList?[]:(db.inventaris||[]).slice(),
+    users:(db.users||[]).filter(function(u){return info.email&&u.email===info.email}),
+    cepatPribadi:{}
+  };
+  if(info.email&&db.cepatPribadi&&db.cepatPribadi[info.email])
+    data.cepatPribadi[info.email]=db.cepatPribadi[info.email].slice();
+  if(!kelasList&&db.kkm)data.kkm=db.kkm;
+  return{jenis:"paket-kirim-apk",versi:1,sekolah:"SD Bina Bangsa 01",
+    dikirimPada:new Date().toISOString(),
+    pengirim:{email:info.email||"",nama:info.nama||"",role:info.role||"",
+      rombel:info.rombel||"",rombelList:info.rombelList||[],mapel:info.mapel||""},
+    data:data};
+}
+function ringkasPaket(paket){
+  var d=(paket&&paket.data)||{};
+  return{siswa:(d.siswa||[]).length,nilai:(d.nilaiPertemuan||[]).length,
+    jurnal:(d.jurnal||[]).length,tugas:(d.tugas||[]).length,
+    absen:(d.absenRiwayat||[]).length,soal:(d.paketSoal||[]).length};
+}
+function gabungPaket(db,paket){
+  if(!paket||paket.jenis!=="paket-kirim-apk"||!paket.data)
+    throw new Error("File ini bukan file kiriman dari APK Aplikasi Guru SD Bina Bangsa 01.");
+  var d=paket.data,hasil={siswaBaru:0,siswaDiperbarui:0,nilaiBaru:0,nilaiDiperbarui:0,lainBaru:0};
+  ["siswa","nilaiPertemuan","jurnal","tugas","catatan","agenda","pengumuman",
+   "inventaris","paketSoal","waliLinks","absenRiwayat","users"].forEach(function(k){
+    if(!Array.isArray(db[k]))db[k]=[]});
+  function kunciSiswa(s){
+    if(s.nisn&&String(s.nisn)!=="-")return"nisn:"+String(s.nisn);
+    return"nama:"+String(s.nama||"").toLowerCase()+"|"+String(s.kelas||"")}
+  var petaSiswa={};db.siswa.forEach(function(s){petaSiswa[kunciSiswa(s)]=s});
+  var maksId=db.siswa.reduce(function(m,s){return Math.max(m,s.id||0)},0);
+  (d.siswa||[]).forEach(function(s){
+    var ada=petaSiswa[kunciSiswa(s)];
+    if(!ada){var salin=Object.assign({},s,{id:++maksId});db.siswa.push(salin);
+      petaSiswa[kunciSiswa(salin)]=salin;hasil.siswaBaru++;return}
+    Object.keys(s).forEach(function(k){
+      if(k==="id"||k==="nilai")return;
+      var v=s[k];
+      if(v!==""&&v!==null&&v!==undefined)ada[k]=v});
+    hasil.siswaDiperbarui++;
+  });
+  var petaNilai={};
+  db.nilaiPertemuan.forEach(function(p){petaNilai[p.kelas+"|"+p.mapel+"|"+p.pertemuan]=p});
+  (d.nilaiPertemuan||[]).forEach(function(p){
+    var k=p.kelas+"|"+p.mapel+"|"+p.pertemuan,ada=petaNilai[k];
+    if(!ada){db.nilaiPertemuan.push(JSON.parse(JSON.stringify(p)));
+      petaNilai[k]=db.nilaiPertemuan[db.nilaiPertemuan.length-1];hasil.nilaiBaru++;return}
+    ada.nilai=ada.nilai||{};
+    Object.keys(p.nilai||{}).forEach(function(n){ada.nilai[n]=p.nilai[n]});
+    ["tanggal","materi","jenis"].forEach(function(f){if(p[f])ada[f]=p[f]});
+    hasil.nilaiDiperbarui++;
+  });
+  db.nilaiPertemuan.sort(function(a,b){
+    return String(a.kelas).localeCompare(String(b.kelas))||
+      String(a.mapel).localeCompare(String(b.mapel))||a.pertemuan-b.pertemuan});
+  function gabungSig(kunci){
+    var ada={};db[kunci].forEach(function(x){ada[JSON.stringify(x)]=1});
+    (d[kunci]||[]).forEach(function(x){
+      if(!ada[JSON.stringify(x)]){db[kunci].push(JSON.parse(JSON.stringify(x)));hasil.lainBaru++}})}
+  ["jurnal","tugas","catatan","agenda","pengumuman","inventaris"].forEach(gabungSig);
+  function gabungKunci(kunci,buatKunci){
+    var peta={};db[kunci].forEach(function(x){peta[buatKunci(x)]=x});
+    (d[kunci]||[]).forEach(function(x){
+      var ada=peta[buatKunci(x)];
+      if(!ada){db[kunci].push(JSON.parse(JSON.stringify(x)));hasil.lainBaru++;return}
+      Object.keys(x).forEach(function(f){
+        if(x[f]!==""&&x[f]!==null&&x[f]!==undefined)ada[f]=x[f]})})}
+  gabungKunci("absenRiwayat",function(a){return a.tanggal+"|"+a.nisn});
+  gabungKunci("waliLinks",function(l){return String(l.nisn)});
+  gabungKunci("paketSoal",function(p){return String(p.id)});
+  gabungKunci("users",function(u){return String(u.email||"").toLowerCase()});
+  db.cepatPribadi=db.cepatPribadi||{};
+  Object.keys(d.cepatPribadi||{}).forEach(function(email){
+    var ada=db.cepatPribadi[email]||[];
+    (d.cepatPribadi[email]||[]).forEach(function(c){
+      if(ada.indexOf(c)<0){ada.push(c);hasil.lainBaru++}});
+    db.cepatPribadi[email]=ada});
+  if(d.kkm)db.kkm=d.kkm;
+  db.updatedAt=new Date().toISOString();
+  db.updatedBy=(paket.pengirim&&paket.pengirim.email)||db.updatedBy||"";
+  return hasil;
+}
+function infoPengirim(){
+  return{email:me?me.email:"",nama:me?(me.name||""):"",role:state.role,
+    rombel:state.rombel,rombelList:state.rombelList||[state.rombel],mapel:state.mapel};
+}
+function kartuKirimDrive(){
+  if(mode==="drive"&&!window.AndroidBridge){
+    return '<div class="card"><h3>Gabungkan Data dari APK</h3>'
+     +'<p class="mut">Guru yang mengisi data di APK menyiapkan <b>file kiriman</b> dari menu Data di APK-nya. '
+     +'Pilih file kiriman itu di sini, datanya digabungkan ke data bersama sekolah lalu tersimpan ke Drive sekolah. '
+     +'Penggabungan hanya menyentuh kelas/mapel pengirim, data kelas lain tidak tertimpa.</p>'
+     +'<label class="f" for="fileKirimApk">File kiriman dari APK (kirim-drive-sekolah-….json)</label>'
+     +'<input type="file" id="fileKirimApk" accept=".json,application/json" onchange="gabungDariApk(this)">'
+     +'<p class="mut" id="gabungMsg"></p></div>';
+  }
+  var terakhir="";try{terakhir=localStorage.getItem("guru-bina-bangsa-01-kirim-terakhir")||""}catch(e){}
+  return '<div class="card"><h3>Kirim ke Drive Sekolah</h3>'
+   +'<p class="mut">Data di APK ini tersimpan di HP. Untuk mengirimnya ke Drive sekolah, ikuti 3 langkah ini. '
+   +'Pengiriman dilakukan manual setiap kali ada data baru, bukan otomatis. Data di HP tidak hilang.</p>'
+   +'<p class="mut"><b>Langkah 1.</b> Ketuk tombol ini, file kiriman berisi data kelas Anda saja tersimpan di folder Download.</p>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" onclick="siapkanKirimDrive()">1. Siapkan File Kiriman</button>'
+   +'<button class="btn ghost" onclick="bagikanKirimDrive()">Bagikan File Kiriman</button></div>'
+   +'<p class="mut" id="kirimMsg">'+(terakhir?"File kiriman terakhir disiapkan: "+esc(terakhir):"")+'</p>'
+   +'<p class="mut"><b>Langkah 2.</b> Ketuk tombol ini, versi web terbuka di Chrome. Masuk dengan akun Google Anda dan pilih peran/kelas seperti biasa.</p>'
+   +'<button class="btn small" onclick="bukaWebSekolah()">2. Buka Versi Web di Chrome</button>'
+   +'<p class="mut" style="margin-top:10px"><b>Langkah 3.</b> Di versi web, buka menu <b>Data &amp; Google Drive</b>, pada kartu '
+   +'<b>Gabungkan Data dari APK</b> pilih file kiriman dari folder Download. Data Anda langsung tergabung dan tersimpan di Drive sekolah.</p>'
+   +'<p class="mut">Alamat versi web: '+WEB_SEKOLAH_URL+'</p></div>';
+}
+function namaFileKirim(info){
+  var tanda=(info.role==="TU"||info.role==="Kepala Sekolah")?"sekolah":
+    (info.rombelList&&info.rombelList.length?info.rombelList.join("-"):info.rombel);
+  return "kirim-drive-sekolah-"+String(tanda||"guru").replace(/[^a-zA-Z0-9-]+/g,"-")+"-"+stamp()+".json";
+}
+function siapkanPaketKirim(){
+  collectDB();
+  var info=infoPengirim(),paket=buatPaketKirim(DB,info);
+  var nama=namaFileKirim(info),teks=JSON.stringify(paket,null,2);
+  window._paketKirimTerakhir={nama:nama,teks:teks,paket:paket};
+  return window._paketKirimTerakhir;
+}
+window.siapkanKirimDrive=function(){
+  var siap=siapkanPaketKirim(),r=ringkasPaket(siap.paket);
+  if(!confirm("Siapkan file kiriman ke Drive sekolah?\n\nIsinya data ruang lingkup Anda saja: "+
+    r.siswa+" siswa, "+r.nilai+" pertemuan nilai, "+r.jurnal+" jurnal, "+r.tugas+" tugas.\n\n"+
+    "File tersimpan di folder Download. Data di HP tidak hilang. Lanjutkan ke langkah 2 dan 3 untuk menggabungkannya di versi web."))return;
+  saveBlob(new Blob([siap.teks],{type:"application/json"}),siap.nama);
+  try{localStorage.setItem("guru-bina-bangsa-01-kirim-terakhir",siap.nama+" • "+fmtTime(nowISO()))}catch(e){}
+  var m=$("kirimMsg");if(m)m.textContent="File kiriman tersimpan di folder Download: "+siap.nama+". Lanjut langkah 2.";
+  toast("File kiriman siap: "+siap.nama);
+};
+window.bagikanKirimDrive=function(){
+  var siap=window._paketKirimTerakhir||siapkanPaketKirim();
+  if(window.AndroidBridge&&AndroidBridge.bagikanFile){
+    AndroidBridge.bagikanFile(siap.nama,"application/json",
+      btoa(unescape(encodeURIComponent(siap.teks))));
+    return;
+  }
+  saveBlob(new Blob([siap.teks],{type:"application/json"}),siap.nama);
+  toast("File kiriman diunduh: "+siap.nama+". Kirim berkas ini lewat WhatsApp/Drive bila perlu.");
+};
+window.bukaWebSekolah=function(){
+  if(window.AndroidBridge&&AndroidBridge.bukaWeb){AndroidBridge.bukaWeb(WEB_SEKOLAH_URL);return}
+  window.open(WEB_SEKOLAH_URL,"_blank");
+};
+window.gabungDariApk=function(input){
+  var berkas=input&&input.files&&input.files[0];
+  if(!berkas)return;
+  var pembaca=new FileReader();
+  pembaca.onload=function(){
+    try{
+      var paket=JSON.parse(String(pembaca.result||""));
+      if(!paket||paket.jenis!=="paket-kirim-apk")throw new Error("File ini bukan file kiriman dari APK.");
+      var r=ringkasPaket(paket),p=paket.pengirim||{};
+      if(!confirm("Gabungkan data dari APK ke data bersama sekolah?\n\nPengirim: "+(p.email||"-")+
+        " ("+(p.role||"-")+(p.rombel?" "+p.rombel:"")+")\nDisiapkan: "+fmtTime(paket.dikirimPada)+
+        "\nIsi: "+r.siswa+" siswa, "+r.nilai+" pertemuan nilai, "+r.jurnal+" jurnal, "+r.tugas+" tugas.\n\n"+
+        "Hanya data kelas/mapel pengirim yang digabungkan; data kelas lain tidak tertimpa.")){
+        input.value="";return}
+      var hasil=gabungPaket(DB,paket);
+      applyDB();collectDB();
+      if(typeof sinkronRataRata==="function")sinkronRataRata();
+      var pesan="Penggabungan selesai: "+hasil.siswaBaru+" siswa baru, "+hasil.siswaDiperbarui+
+        " siswa diperbarui, "+hasil.nilaiBaru+" pertemuan nilai baru, "+hasil.nilaiDiperbarui+
+        " pertemuan diperbarui, "+hasil.lainBaru+" data lain baru.";
+      var selesai=function(){go("drive");toast(pesan);
+        var m=$("gabungMsg");if(m)m.textContent=pesan+" Tersimpan ke Drive sekolah."};
+      if(mode==="drive")saveAll(true).then(selesai).catch(function(e){
+        toast("Data tergabung tetapi gagal simpan ke Drive: "+e.message)});
+      else{saveLocal();selesai()}
+    }catch(e){toast("Gagal menggabungkan: "+e.message)}
+    input.value="";
+  };
+  pembaca.readAsText(berkas);
+};
+/*KIRIM-DRIVE-SELESAI*/
+
+
 window.__waliTest={migrasiNilaiLama:migrasiNilaiLama,snapshotAnak:snapshotAnak,
   validasiSnapshot:validasiSnapshot,prosesImportPertemuan:prosesImportPertemuan,
   pertemuanBerikut:pertemuanBerikut,simpanPertemuan:simpanPertemuan,pastikanDB:pastikanDB,
-  setDB:function(d){DB=d},getDB:function(){return DB}};
+  setDB:function(d){DB=d},getDB:function(){return DB},buatPaketKirim:buatPaketKirim,gabungPaket:gabungPaket};
 
 /* ---------- inisialisasi tampilan login ---------- */
 function init(){
