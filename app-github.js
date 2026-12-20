@@ -16,14 +16,69 @@ function $(id){return document.getElementById(id)}
 function nowISO(){return new Date().toISOString()}
 function fmtTime(iso){if(!iso)return"belum pernah";try{return new Date(iso).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}catch(e){return iso}}
 function setStatus(t){var e=$("syncStatus");if(e)e.textContent=t;var e2=$("driveStatusText");if(e2)e2.textContent=t}
-function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],contoh:false}}
-function sampleDB(){var d=emptyDB();d.siswa=JSON.parse(JSON.stringify(SAMPLE.siswa));d.jurnal=SAMPLE.jurnal;d.catatan=SAMPLE.catatan;d.agenda=SAMPLE.agenda;d.tugas=SAMPLE.tugas;d.inventaris=SAMPLE.inventaris;d.pengumuman=SAMPLE.pengumuman;d.paketSoal=JSON.parse(JSON.stringify(SAMPLE.paketSoal));d.contoh=true;return d}
+function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],contoh:false,dataBersih:2}}
+function sampleDB(){return emptyDB()}
+
+/* ---------- pembersihan data contoh bawaan (sekali, ditandai dataBersih) ----------
+   Hanya item contoh yang persis dikenal yang dibuang; data asli guru tidak disentuh. */
+var NAMA_CONTOH=["Aisyah Putri","Bima Aditya","Citra Lestari","Dimas Prasetyo","Eka Nuraini","Fajar Ramadhan","Gita Amelia","Hadi Saputra","Intan Permata","Joko Santoso","Kirana Ayu","Lutfi Hakim","Maya Anggraini","Naufal Rizki","Olivia Sari","Putra Wijaya","Qonita Zahra","Rafi Akbar","Salsabila Nisa","Taufik Hidayat","Umi Kulsum","Vino Alvaro","Wulan Dari","Yusuf Maulana","Zahra Aulia","Andi Kurnia","Bella Safira","Cahya Nugroho","Dewi Sartika","Erlangga Putra"];
+var NISN_CONTOH={};for(var _ci=0;_ci<288;_ci++)NISN_CONTOH["31"+(10000000+_ci*137)]=1;
+function siswaContoh(s){return !!(s&&NISN_CONTOH[String(s.nisn)]&&NAMA_CONTOH.indexOf(s.nama)>=0&&!s.ortu&&!s.wa&&!s.alamat&&!s.tglLahir)}
+var SIG_CONTOH={
+ jurnal:['{"tgl":"Senin, 14 Des 2026","kelas":"4A","mapel":"IPAS","materi":"Harmoni dalam ekosistem: rantai makanan","catatan":"Siswa antusias membuat diagram rantai makanan berkelompok."}',
+         '{"tgl":"Jumat, 11 Des 2026","kelas":"4A","mapel":"Matematika","materi":"Pecahan senilai","catatan":"5 siswa masih perlu pendampingan, dijadwalkan remedial."}'],
+ catatan:['{"siswa":"Bima Aditya","isi":"Sering terlambat masuk kelas minggu ini, sudah dibicarakan dengan orang tua.","tgl":"12 Des 2026"}',
+          '{"siswa":"Kirana Ayu","isi":"Juara 1 lomba membaca puisi tingkat sekolah.","tgl":"10 Des 2026"}'],
+ agenda:['{"tgl":"15 Des 2026","judul":"Rapat guru & persiapan rapor","ket":"Ruang guru, 13.00 WIB"}',
+         '{"tgl":"18 Des 2026","judul":"Pembagian rapor semester ganjil","ket":"Di kelas masing-masing"}',
+         '{"tgl":"21 Des 2026 – 3 Jan 2027","judul":"Libur semester","ket":"Masuk kembali 4 Januari 2027"}'],
+ tugas:['{"judul":"PR Matematika: pecahan senilai hal. 42","kelas":"4A","tempo":"16 Des 2026","status":"Berlangsung"}',
+        '{"judul":"Membaca cerita & menulis ringkasan","kelas":"4A","tempo":"17 Des 2026","status":"Berlangsung"}',
+        '{"judul":"Proyek IPAS: poster rantai makanan","kelas":"5A","tempo":"12 Des 2026","status":"Selesai"}'],
+ pengumuman:['{"judul":"Libur semester 21 Desember 2026 – 3 Januari 2027","isi":"Siswa masuk kembali Senin, 4 Januari 2027."}',
+             '{"judul":"Pengumpulan nilai rapor","isi":"Nilai akhir semester dikumpulkan ke TU paling lambat 16 Desember 2026."}'],
+ inventaris:['["Proyektor kelas","4 unit","Baik"]','["Laptop guru","12 unit","Baik"]','["Buku paket IPAS kelas 4","86 eksemplar","Baik"]','["Meja & kursi siswa","324 set","3 perlu perbaikan"]','["Papan tulis putih","24 unit","Baik"]']};
+var CEPAT_CONTOH=["Siapkan soal ulangan IPAS Bab 3 untuk Kamis","Hubungi orang tua siswa yang belum mengumpulkan tugas","Cetak daftar hadir semester genap"];
+function buangSig(list,sigs){return (list||[]).filter(function(x){return sigs.indexOf(JSON.stringify(x))<0})}
+function adaSisaContoh(){
+  if(!DB)return false;
+  if(DB.contoh)return true;
+  if((DB.siswa||[]).some(siswaContoh))return true;
+  if((DB.paketSoal||[]).some(function(p){return p&&(p.contoh||p.id==="contoh-ipas-4a")}))return true;
+  return false;
+}
+function bersihkanDataContoh(paksa){
+  if(!DB)return 0;
+  if(!paksa&&(DB.dataBersih||0)>=2)return 0;
+  var flagContoh=!!DB.contoh, dibuang=0;
+  var nisnDibuang={};
+  DB.siswa=(DB.siswa||[]).filter(function(s){if(siswaContoh(s)){nisnDibuang[String(s.nisn)]=1;dibuang++;return false}return true});
+  var sebelum=(DB.paketSoal||[]).length;
+  DB.paketSoal=(DB.paketSoal||[]).filter(function(p){return !(p&&(p.contoh||p.id==="contoh-ipas-4a"))});
+  dibuang+=sebelum-DB.paketSoal.length;
+  if(flagContoh||paksa){
+    ["jurnal","catatan","agenda","tugas","pengumuman","inventaris"].forEach(function(k){
+      var n=(DB[k]||[]).length;DB[k]=buangSig(DB[k],SIG_CONTOH[k]);dibuang+=n-DB[k].length;});
+    if(DB.cepatPribadi)Object.keys(DB.cepatPribadi).forEach(function(e){
+      DB.cepatPribadi[e]=(DB.cepatPribadi[e]||[]).filter(function(c){return CEPAT_CONTOH.indexOf(c)<0})});
+  }
+  /* nilai per pertemuan, absensi, dan tautan wali milik siswa contoh ikut dibuang */
+  DB.nilaiPertemuan=(DB.nilaiPertemuan||[]).map(function(p){
+    if(p&&p.nilai){var n={};Object.keys(p.nilai).forEach(function(nisn){if(!nisnDibuang[nisn])n[nisn]=p.nilai[nisn]});p=Object.assign({},p,{nilai:n})}
+    return p}).filter(function(p){return !(p&&p.materi==="Nilai awal (data lama)"&&(!p.nilai||!Object.keys(p.nilai).length))});
+  DB.absenRiwayat=(DB.absenRiwayat||[]).filter(function(a){return !nisnDibuang[String(a.nisn)]});
+  DB.waliLinks=(DB.waliLinks||[]).filter(function(l){return !nisnDibuang[String(l.nisn)]});
+  DB.contoh=false;DB.dataBersih=2;
+  return dibuang;
+}
 function applyDB(){
+  var _dibuangContoh=bersihkanDataContoh(false);
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
   siswa=DB.siswa||[];jurnal=DB.jurnal||[];catatan=DB.catatan||[];agenda=DB.agenda||[];
   tugas=DB.tugas||[];inventaris=DB.inventaris||[];pengumuman=DB.pengumuman||[];paketSoal=DB.paketSoal||[];
   state.kkm=DB.kkm||75;
   cepat=(DB.cepatPribadi&&me&&DB.cepatPribadi[me.email])||[];
+  if(_dibuangContoh&&me)setTimeout(function(){markDirty()},600);
 }
 function collectDB(){
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
@@ -264,15 +319,16 @@ VIEWS.drive=function(){
     +'<p class="mut" id="shareMsg"></p></div>'
    :'<div class="card"><h3>File Data Bersama</h3><p class="mut">File data bersama dibagikan oleh Kepala Sekolah/TU ke email Anda.</p></div>';
   $("main").innerHTML=head("Data & Google Drive","Status penyimpanan dan cadangan data sekolah.")
+   +(adaSisaContoh()?'<div class="card" style="border:2px solid #b45309"><h3>Data Contoh Masih Ada</h3><p class="mut">Aplikasi ini masih memuat data contoh bawaan. Ketuk tombol ini untuk menghapus data contoh saja; data asli yang sudah Anda isi tidak ikut terhapus.</p><button class="btn" onclick="clearSample()">Kosongkan Data Contoh</button></div>':"")
    +'<div class="card"><h3>Status</h3><p id="driveStatusText">'+esc($("syncStatus")?$("syncStatus").textContent:"")+'</p>'
    +'<p class="mut">Mode: <b>'+(mode==="drive"?"Google Drive (data bersama)":"Lokal (perangkat ini saja)")+'</b>'
    +'<br>Terakhir tersimpan: '+fmtTime(lastSavedAt)+'<br>File bersama: '+DATA_NAME+(driveFileId?" (terhubung)":" (belum terhubung)")
-   +(DB&&DB.contoh?'<br><b>Data saat ini masih data contoh.</b>':"")+'</p>'
+   +(DB&&DB.contoh?'<br><b>Data contoh masih ada — kosongkan lewat tombol di atas.</b>':"")+'</p>'
    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" onclick="saveAll(true)">Simpan Sekarang</button>'
    +'<button class="btn ghost" onclick="reloadFromDrive()">Muat Ulang dari Drive</button>'
    +'<button class="btn ghost" onclick="downloadBackupJson()">Unduh Cadangan JSON</button></div></div>'
    +shareBox
-   +(fullAccess()?'<div class="card"><h3>Kosongkan Data Contoh</h3><p class="mut">Menghapus siswa dan catatan contoh, menyisakan akun pengguna dan pengaturan. Lakukan sebelum mengisi data asli.</p><button class="btn ghost" onclick="clearSample()">Kosongkan Data Contoh</button></div>':"");
+   +"";
 };
 window.shareDataFile=function(){
   var email=($("shareEmail").value||"").trim();
@@ -289,8 +345,9 @@ window.downloadBackupJson=function(){
   saveBlob(new Blob([JSON.stringify(collectDB(),null,2)],{type:"application/json"}),
     "cadangan-data-sekolah-"+stamp()+".json")};
 window.clearSample=function(){
-  if(!confirm("Kosongkan semua data contoh? Akun pengguna tetap disimpan."))return;
-  siswa=[];jurnal=[];catatan=[];tugas=[];inventaris=[];paketSoal=[];DB.contoh=false;collectDB();markDirty();go("drive");toast("Data contoh dikosongkan")};
+  if(!confirm("Kosongkan data contoh bawaan? Hanya data contoh yang dihapus; data asli yang sudah Anda isi dan akun pengguna tetap disimpan."))return;
+  var n=bersihkanDataContoh(true);applyDB();collectDB();markDirty();go("drive");
+  toast(n?"Data contoh dikosongkan ("+n+" item). Silakan isi data asli sekolah.":"Data contoh sudah bersih")};
 VIEWS.akun=function(){
   if(state.role!=="Kepala Sekolah"){
     $("main").innerHTML=head("Akun Pengguna","Menu ini khusus Kepala Sekolah.")

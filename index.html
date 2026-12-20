@@ -217,34 +217,17 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
 <script>
 var state={role:"Guru Kelas",rombel:"4A",mapel:"Matematika",email:"",kkm:75,view:"dashboard",importMsg:"",importErr:false,nilaiMsg:"",nilaiErr:false,tpKelas:4,tpMapel:"Matematika",soalQ:"",soalFKelas:"",soalFMapel:"",soalFJenis:"",soalDraft:null,soalImportMsg:"",soalImportErr:false,soalImportPreview:null,soalImpTeks:""};
 var KELAS=[];for(var g=1;g<=6;g++)["A","B","C","D"].forEach(function(h){KELAS.push(g+h)});
-var NAMA=["Aisyah Putri","Bima Aditya","Citra Lestari","Dimas Prasetyo","Eka Nuraini","Fajar Ramadhan","Gita Amelia","Hadi Saputra","Intan Permata","Joko Santoso","Kirana Ayu","Lutfi Hakim","Maya Anggraini","Naufal Rizki","Olivia Sari","Putra Wijaya","Qonita Zahra","Rafi Akbar","Salsabila Nisa","Taufik Hidayat","Umi Kulsum","Vino Alvaro","Wulan Dari","Yusuf Maulana","Zahra Aulia","Andi Kurnia","Bella Safira","Cahya Nugroho","Dewi Sartika","Erlangga Putra"];
-var siswa=[];KELAS.forEach(function(k,ki){for(var j=0;j<12;j++){var i=ki*12+j;
- siswa.push({id:i+1,nama:NAMA[(i*7+ki)%NAMA.length],kelas:k,nisn:"31"+(10000000+i*137),jk:i%2?"P":"L",absen:"H",tglLahir:"",ortu:"",wa:"",alamat:"",
- nilai:{"Matematika":62+((i*7)%38),"Bahasa Indonesia":66+((i*5)%34),"IPAS":64+((i*9)%36),"Bahasa Inggris":60+((i*11)%40)}})}});
-var jurnal=[{tgl:"Senin, 14 Des 2026",kelas:"4A",mapel:"IPAS",materi:"Harmoni dalam ekosistem: rantai makanan",catatan:"Siswa antusias membuat diagram rantai makanan berkelompok."},
-{tgl:"Jumat, 11 Des 2026",kelas:"4A",mapel:"Matematika",materi:"Pecahan senilai",catatan:"5 siswa masih perlu pendampingan, dijadwalkan remedial."}];
-var catatan=[{siswa:"Bima Aditya",isi:"Sering terlambat masuk kelas minggu ini, sudah dibicarakan dengan orang tua.",tgl:"12 Des 2026"},
-{siswa:"Kirana Ayu",isi:"Juara 1 lomba membaca puisi tingkat sekolah.",tgl:"10 Des 2026"}];
-var cepat=["Siapkan soal ulangan IPAS Bab 3 untuk Kamis","Hubungi orang tua siswa yang belum mengumpulkan tugas","Cetak daftar hadir semester genap"];
-var agenda=[{tgl:"15 Des 2026",judul:"Rapat guru & persiapan rapor",ket:"Ruang guru, 13.00 WIB"},
-{tgl:"18 Des 2026",judul:"Pembagian rapor semester ganjil",ket:"Di kelas masing-masing"},
-{tgl:"21 Des 2026 – 3 Jan 2027",judul:"Libur semester",ket:"Masuk kembali 4 Januari 2027"}];
-var tugas=[{judul:"PR Matematika: pecahan senilai hal. 42",kelas:"4A",tempo:"16 Des 2026",status:"Berlangsung"},
-{judul:"Membaca cerita & menulis ringkasan",kelas:"4A",tempo:"17 Des 2026",status:"Berlangsung"},
-{judul:"Proyek IPAS: poster rantai makanan",kelas:"5A",tempo:"12 Des 2026",status:"Selesai"}];
-var paketSoal=[{id:"contoh-ipas-4a",contoh:true,judul:"[CONTOH] Ulangan Harian IPAS: Harmoni dalam Ekosistem",jenis:"Ulangan Harian",kelas:"4A",mapel:"IPAS",semester:"Ganjil",tanggal:"",waktu:"35 menit",
-petunjuk:"Berdoalah sebelum mengerjakan. Kerjakan soal yang mudah terlebih dahulu. Periksa kembali jawabanmu sebelum dikumpulkan.",
-tp:[],dibuatOleh:"contoh",diubahPada:"",
-butir:[
- {id:"c1",tipe:"Pilihan Ganda",pertanyaan:"Komponen ekosistem yang berupa makhluk hidup disebut ….",pilihan:["abiotik","biotik","mineral","habitat"],kunci:"B",skor:10,tp:""},
- {id:"c2",tipe:"Pilihan Ganda",pertanyaan:"Pada rantai makanan sawi → belalang → katak → elang, yang berperan sebagai produsen adalah ….",pilihan:["sawi","belalang","katak","elang"],kunci:"A",skor:10,tp:""},
- {id:"c3",tipe:"Pilihan Ganda",pertanyaan:"Organisme yang membantu menguraikan sisa-sisa makhluk hidup disebut ….",pilihan:["produsen","konsumen puncak","dekomposer","herbivora"],kunci:"C",skor:10,tp:""},
- {id:"c4",tipe:"Isian Singkat",pertanyaan:"Gabungan beberapa rantai makanan yang saling berhubungan disebut ….",pilihan:["","","",""],kunci:"Jaring-jaring makanan",skor:20,tp:""},
- {id:"c5",tipe:"Uraian",pertanyaan:"Jelaskan dua cara menjaga keseimbangan ekosistem di lingkungan sekolahmu!",pilihan:["","","",""],kunci:"Pedoman: menyebut dua cara yang tepat, misalnya menanam/merawat tanaman, tidak membuang sampah sembarangan, menghemat air, atau melindungi hewan di lingkungan sekolah. Skor penuh bila dua cara dijelaskan dengan benar.",skor:50,tp:""}
-]}];
-var inventaris=[["Proyektor kelas","4 unit","Baik"],["Laptop guru","12 unit","Baik"],["Buku paket IPAS kelas 4","86 eksemplar","Baik"],["Meja & kursi siswa","324 set","3 perlu perbaikan"],["Papan tulis putih","24 unit","Baik"]];
-var pengumuman=[{judul:"Libur semester 21 Desember 2026 – 3 Januari 2027",isi:"Siswa masuk kembali Senin, 4 Januari 2027."},
-{judul:"Pengumpulan nilai rapor",isi:"Nilai akhir semester dikumpulkan ke TU paling lambat 16 Desember 2026."}];
+/* Aplikasi mulai dengan data kosong — guru mengisi data asli sendiri
+   (import data siswa per kelas dari menu Data Siswa). */
+var siswa=[];
+var jurnal=[];
+var catatan=[];
+var cepat=[];
+var agenda=[];
+var tugas=[];
+var paketSoal=[];
+var inventaris=[];
+var pengumuman=[];
 
 var MENUS=[
  {g:"Utama",items:[["dashboard","🏠","Dashboard"],["siswa","🧒","Data Siswa"],["absen","✅","Absen Kelas"],["jurnal","📓","Jurnal Kelas"]]},
