@@ -619,13 +619,21 @@ var MAPEL_NILAI=["Matematika","Bahasa Indonesia","IPAS","Bahasa Inggris"];
    tetap ada; mapel yang sudah punya nilai pertemuan selalu ikut tampil
    walaupun entri tambahannya terhapus, supaya nilai tidak hilang. */
 function mapelTambahanList(){pastikanDB();return DB.mapelTambahan}
+function inggrisDisembunyikan(kelas){
+  /* Bahasa Inggris kelas 4-6 diurus guru mapel, jadi tidak tampil sebagai
+     kolom bawaan rombel 4A-6D. Data nilai lama tidak dihapus; guru mapel
+     bisa menambahkannya sendiri lewat Tambah Mata Pelajaran bila perlu. */
+  return !!kelas&&"456".indexOf(String(kelas)[0])>-1;
+}
 function mapelNilaiUntuk(kelas){
   pastikanDB();
-  var hasil=MAPEL_NILAI.slice();
+  var hasil=MAPEL_NILAI.filter(function(m){
+    return !(m==="Bahasa Inggris"&&inggrisDisembunyikan(kelas))});
   DB.mapelTambahan.forEach(function(e){
     if(e&&e.nama&&(!kelas||e.kelas===kelas||e.kelas==="*")&&hasil.indexOf(e.nama)<0)hasil.push(e.nama)});
   DB.nilaiPertemuan.forEach(function(p){
-    if(p&&p.mapel&&(!kelas||p.kelas===kelas)&&hasil.indexOf(p.mapel)<0)hasil.push(p.mapel)});
+    if(p&&p.mapel&&(!kelas||p.kelas===kelas)&&hasil.indexOf(p.mapel)<0
+      &&!(p.mapel==="Bahasa Inggris"&&inggrisDisembunyikan(kelas)))hasil.push(p.mapel)});
   return hasil;
 }
 function semuaMapelNilai(){return mapelNilaiUntuk(null)}
@@ -709,7 +717,7 @@ function kartuKelolaMapel(kelasAwal){
      +"<button class='btn small ghost' onclick='hapusMapelTambahan("+x.idx+")'>Hapus</button></td></tr>";
   }).join("");
   return '<div class="card"><h3>Mata Pelajaran Nilai</h3>'
-   +'<p class="mut">Mapel bawaan: '+MAPEL_NILAI.join(", ")+'. Bila kelas Anda punya mapel lain (mis. PJOK, Seni, Mulok, Bahasa Arab), tambahkan sendiri di sini — langsung muncul sebagai pilihan nilai per pertemuan, rekap, format Excel, dan di Portal Wali Murid.</p>'
+   +'<p class="mut">Mapel bawaan: Matematika, Bahasa Indonesia, IPAS, dan Bahasa Inggris khusus kelas 1–3 (kelas 4–6 Bahasa Inggris diurus guru mapel). Bila kelas Anda punya mapel lain (mis. PJOK, Seni, Mulok, Bahasa Arab), tambahkan sendiri di sini — langsung muncul sebagai pilihan nilai per pertemuan, rekap, format Excel, dan di Portal Wali Murid.</p>'
    +'<div class="grid g3"><div><label class="f">Nama mata pelajaran baru</label><input id="mapelBaruNama" placeholder="mis. PJOK"></div>'
    +'<div><label class="f">Untuk</label><select id="mapelBaruKelas">'+opsiKelas+'</select></div>'
    +'<div><label class="f">&nbsp;</label><button class="btn" onclick="tambahMapelDariForm()">+ Tambah Mata Pelajaran</button></div></div>'
@@ -1116,7 +1124,10 @@ buildNav=function(){
 function daftarMapelWali(){
   var hasil=(waliData.mapelNilai&&waliData.mapelNilai.length?waliData.mapelNilai.slice():MAPEL_NILAI.slice());
   (waliData.nilaiPertemuan||[]).forEach(function(p){
-    if(p.mapel&&hasil.indexOf(p.mapel)<0)hasil.push(p.mapel)});
+    if(p.mapel&&hasil.indexOf(p.mapel)<0
+      &&!(p.mapel==="Bahasa Inggris"&&waliData.anak&&inggrisDisembunyikan(waliData.anak.kelas)
+           &&!(waliData.mapelNilai||[]).some(function(m){return m==="Bahasa Inggris"})))
+      hasil.push(p.mapel)});
   return hasil;
 }
 function nilaiAnakPerMapel(){

@@ -1,6 +1,6 @@
 /* Service worker: hanya menyimpan aset statis aplikasi.
    Data sekolah TIDAK disimpan di cache ini (data ada di Google Drive/localStorage). */
-var CACHE = "guru-bina-bangsa-01-v16";
+var CACHE = "guru-bina-bangsa-01-v17";
 var ASSETS = [
   "./", "./index.html", "./config.js", "./app-github.js", "./offline.html",
   "./manifest.webmanifest", ];
