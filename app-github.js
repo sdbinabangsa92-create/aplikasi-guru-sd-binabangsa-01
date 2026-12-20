@@ -303,6 +303,59 @@ window.setUserStatus=function(i,status){
   DB.users[i].status=status;collectDB();markDirty();go("akun");
   toast("Status "+DB.users[i].email+" menjadi "+status)};
 
+
+/* ---------- ubah peran / kelas ---------- */
+VIEWS.profil=function(){
+  var roles=["Guru Kelas","Guru Mapel","TU","Kepala Sekolah"];
+  var mapels=["Matematika","Bahasa Indonesia","IPAS","Pendidikan Pancasila","Pendidikan Agama dan Budi Pekerti","Bahasa Inggris","PJOK","Seni Budaya","Koding dan Kecerdasan Artifisial"];
+  var myList=state.rombelList&&state.rombelList.length?state.rombelList:[state.rombel];
+  $("main").innerHTML=head("Profil Guru","Data akun yang sedang masuk.")
+   +'<div class="card"><table><tbody>'
+   +"<tr><th>Email</th><td>"+esc(state.email||me.email)+"</td></tr>"
+   +"<tr><th>Peran</th><td>"+esc(state.role)+"</td></tr>"
+   +(fullAccess()?"<tr><th>Akses</th><td>Semua kelas dan semua menu</td></tr>":"<tr><th>Kelas</th><td>"+esc(myList.join(", "))+"</td></tr>")
+   +(state.role==="Guru Mapel"?"<tr><th>Mata pelajaran</th><td>"+esc(state.mapel)+"</td></tr>":"")
+   +"<tr><th>Sekolah</th><td>SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa</td></tr>"
+   +'</tbody></table></div>'
+   +'<div class="card"><h3>Ubah Peran / Kelas</h3>'
+   +'<p class="mut">Salah memilih kelas atau peran saat login? Perbaiki di sini. Email tetap sama dan data sekolah tidak hilang.</p>'
+   +'<label class="f" for="ubahRole">Peran</label><select id="ubahRole" onchange="toggleUbahPeran()">'
+   +roles.map(function(r){return '<option'+(r===state.role?" selected":"")+'>'+r+'</option>'}).join("")+'</select>'
+   +'<div id="ubahRombelWrap"><label class="f" for="ubahRombel">Rombel yang diampu</label><select id="ubahRombel">'
+   +KELAS.map(function(k){return '<option'+(k===state.rombel?" selected":"")+'>'+k+'</option>'}).join("")+'</select></div>'
+   +'<div id="ubahMapelWrap"><label class="f" for="ubahMapel">Mata pelajaran</label><select id="ubahMapel">'
+   +mapels.map(function(m){return '<option'+(m===state.mapel?" selected":"")+'>'+m+'</option>'}).join("")+'</select>'
+   +'<label class="f">Rombel yang diajar (centang semua)</label><div>'
+   +KELAS.map(function(k){return '<label style="display:inline-flex;gap:4px;align-items:center;margin:3px 8px 3px 0"><input type="checkbox" class="ubahRombelCheck" value="'+k+'"'+(myList.indexOf(k)>=0?" checked":"")+'> '+k+'</label>'}).join("")
+   +'</div></div>'
+   +'<div style="margin-top:14px"><button class="btn" onclick="simpanUbahPeran()">Simpan Perubahan Peran / Kelas</button></div>'
+   +'<p class="mut" style="margin-top:10px">Catatan: berubah menjadi TU/Kepala Sekolah saat Kepala Sekolah aktif sudah ada akan menunggu persetujuan Kepala Sekolah, sama seperti pendaftaran baru.</p></div>';
+  toggleUbahPeran();
+};
+window.toggleUbahPeran=function(){
+  var r=$("ubahRole")?$("ubahRole").value:state.role;
+  if($("ubahRombelWrap"))$("ubahRombelWrap").style.display=r==="Guru Kelas"?"block":"none";
+  if($("ubahMapelWrap"))$("ubahMapelWrap").style.display=r==="Guru Mapel"?"block":"none";
+};
+window.simpanUbahPeran=function(){
+  var u=findUser(me.email);if(!u){toast("Data pengguna tidak ditemukan");return}
+  var role=$("ubahRole").value, rombelList=[];
+  if(role==="Guru Kelas")rombelList=[$("ubahRombel").value];
+  if(role==="Guru Mapel"){rombelList=Array.prototype.slice.call(document.querySelectorAll(".ubahRombelCheck:checked")).map(function(c){return c.value});
+    if(!rombelList.length){toast("Centang minimal satu rombel yang diajar");return}}
+  var status="aktif";
+  var kepsekLain=(DB.users||[]).some(function(x){return x.email!==me.email&&x.role==="Kepala Sekolah"&&x.status==="aktif"});
+  if((role==="TU"||role==="Kepala Sekolah")&&kepsekLain&&!(u.role==="Kepala Sekolah"&&u.status==="aktif"))status="menunggu";
+  u.role=role;u.rombel=rombelList[0]||"";u.rombelList=rombelList;
+  u.mapel=role==="Guru Mapel"?$("ubahMapel").value:"";u.status=status;u.diubahPada=nowISO();
+  me.record=u;me.status=status;collectDB();
+  var done=function(){refreshMeFromDB();buildNav();
+    if(status!=="aktif"){$("app").style.display="none";$("login").style.display="grid";showWaiting();
+      toast("Peran diubah, menunggu persetujuan Kepala Sekolah")}
+    else{go("profil");toast("Peran/kelas berhasil diubah menjadi "+role+(rombelList.length?" • "+rombelList.join(", "):""))}};
+  if(mode==="drive"){saveAll(true).then(done).catch(done)}else{saveLocal();done()}
+};
+
 /* ---------- inisialisasi tampilan login ---------- */
 function init(){
   var warn=$("configWarn");
