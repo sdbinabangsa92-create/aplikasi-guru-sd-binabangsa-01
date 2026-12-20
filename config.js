@@ -12,7 +12,7 @@ window.APP_CONFIG = {
      GOOGLE_APP_ID: nomor proyek (Project number) Google Cloud.
      Boleh dikosongkan bila file data bersama selalu dibagikan Kepala Sekolah
      dan langsung terlihat saat guru masuk. */
-  GOOGLE_API_KEY: "",
+  GOOGLE_API_KEY: "AIzaSyBoVHbcBaeIo6D-3vfHXxyoLi0dkMrQnNw",
   GOOGLE_APP_ID: "678673995299",
 
   DRIVE_FOLDER_NAME: "Aplikasi Guru SD Bina Bangsa 01",
