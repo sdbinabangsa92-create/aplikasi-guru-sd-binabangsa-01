@@ -258,7 +258,7 @@ function startGoogle(){
          /* file bersama belum terlihat: bisa jadi Kepala Sekolah pertama, atau belum dibagikan */
          DB=sampleDB();applyDB();
          $("googleBox").style.display="none";$("noFileBox").style.display="block";
-         $("noFileEmail").textContent=me.email;
+         $("noFileEmail").textContent=me.email;siapkanFormPermintaan();
        })
        .catch(function(e){toast("Gagal memuat data Drive: "+e.message);setStatus("Gagal memuat Drive — coba mode lokal")});
     }});
@@ -290,6 +290,136 @@ window.pickSharedFile=function(){
   else{var s=document.createElement("script");s.src="https://apis.google.com/js/api.js";
     s.onload=function(){gapi.load("picker",open)};document.head.appendChild(s)}
 };
+
+/* ===== PERMINTAAN AKSES OTOMATIS GURU =====
+   Guru yang file bersamanya belum terlihat memilih peran/kelas, aplikasi
+   membuat file permintaan-akses-<email>.json di Drive guru dan membagikannya
+   (reader) ke email sekolah. Kepala Sekolah/TU memuat file permintaan itu
+   lewat Picker di menu Data & Google Drive; Guru Kelas/Mapel langsung
+   disetujui otomatis (file data bersama dibagikan writer + akun terdaftar
+   aktif), TU/Kepala Sekolah tetap menunggu persetujuan Kepala Sekolah.
+   File tidak pernah dibuka ke publik. */
+var SCHOOL_EMAIL=(CFG.SCHOOL_EMAIL||"sdbinabangsa92@gmail.com").trim();
+function siapkanFormPermintaan(){
+  var sel=$("reqRombel");
+  if(sel&&!sel.options.length&&typeof KELAS!=="undefined")
+    sel.innerHTML=KELAS.map(function(k){return "<option>"+k+"</option>"}).join("");
+  toggleReqRole();
+}
+window.toggleReqRole=function(){
+  var r=$("reqRole")?$("reqRole").value:"Guru Kelas";
+  if($("reqRombelWrap"))$("reqRombelWrap").style.display=r==="Guru Kelas"?"block":"none";
+  if($("reqMapelWrap"))$("reqMapelWrap").style.display=r==="Guru Mapel"?"block":"none";
+};
+function keputusanPermintaan(req,approverRole){
+  if(!req||!req.email||req.email.indexOf("@")<1)return "abaikan";
+  if(req.role==="Guru Kelas"||req.role==="Guru Mapel")return "otomatis";
+  if(req.role==="TU"||req.role==="Kepala Sekolah")
+    return approverRole==="Kepala Sekolah"?"persetujuan-kepsek":"tunggu-kepsek";
+  return "abaikan";
+}
+window.kirimPermintaanAkses=function(){
+  var msg=$("reqMsg");
+  if(me.email===SCHOOL_EMAIL){if(msg)msg.textContent="Ini email sekolah. Gunakan tombol Buat File Data Bersama, atau Pilih File Data yang Dibagikan.";return}
+  var role=$("reqRole").value, rombelList=[];
+  if(role==="Guru Kelas")rombelList=[$("reqRombel").value];
+  if(role==="Guru Mapel"){
+    rombelList=($("reqRombelMapel").value||"").split(",").map(function(x){return x.trim().toUpperCase()})
+      .filter(function(x){return typeof KELAS==="undefined"||KELAS.indexOf(x)>=0});
+    if(!rombelList.length){if(msg)msg.textContent="Tulis rombel yang diajar, contoh 4A,4B,5A.";return}
+  }
+  var req={jenis:"permintaan-akses-guru",sekolah:"SD Bina Bangsa 01",email:me.email,nama:me.name||"",
+    role:role,rombel:rombelList[0]||"",rombelList:rombelList,
+    mapel:role==="Guru Mapel"?$("reqMapel").value:"",status:"menunggu",dimintaPada:nowISO()};
+  var name="permintaan-akses-"+me.email.replace(/[^a-zA-Z0-9]+/g,"-")+".json";
+  if(msg)msg.textContent="Mengirim permintaan akses ke Drive sekolah…";
+  findFile(name,"application/json").then(function(f){
+    if(f)return updateJsonFile(f.id,req).then(function(){return f.id});
+    return ensureFolder().then(function(fid){return createJsonFile(name,req,[fid])})
+      .then(function(c){return c.id});
+  }).then(function(id){
+    return api("drive/v3/files/"+id+"/permissions?sendNotificationEmail=true",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({type:"user",role:"reader",emailAddress:SCHOOL_EMAIL})})
+      .catch(function(){/* sudah pernah dibagikan */});
+  }).then(function(){
+    if(msg)msg.innerHTML="✅ Permintaan akses <b>"+esc(role)+(rombelList.length?" • "+esc(rombelList.join(", ")):"")
+      +"</b> sudah terkirim otomatis ke Drive sekolah ("+esc(SCHOOL_EMAIL)+").<br>"
+      +"Setelah disetujui Kepala Sekolah/TU, Anda menerima email pemberitahuan dari Google Drive. "
+      +"Lalu masuk lagi ke aplikasi ini dan ketuk <b>Sudah Disetujui? Pilih File Data yang Dibagikan</b>, pilih <b>"+DATA_NAME+"</b>.";
+    toast("Permintaan akses terkirim ke sekolah");
+  }).catch(function(e){if(msg)msg.textContent="Gagal mengirim permintaan: "+e.message});
+};
+function bagikanFileKe(email,rolePerm){
+  return api("drive/v3/files/"+driveFileId+"/permissions?sendNotificationEmail=true",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({type:"user",role:rolePerm||"writer",emailAddress:email})});
+}
+function daftarkanPengguna(req,status){
+  DB.users=DB.users||[];
+  var u=findUser(req.email);
+  if(!u){u={email:req.email,daftarPada:req.dimintaPada||nowISO()};DB.users.push(u)}
+  u.nama=req.nama||u.nama||"";u.role=req.role;u.rombel=req.rombel||"";
+  u.rombelList=req.rombelList||[];u.mapel=req.mapel||"";u.status=status;
+  return u;
+}
+var daftarPermintaan=[];
+function renderPermintaan(){
+  var box=$("permintaanBox");if(!box)return;
+  if(!daftarPermintaan.length){box.innerHTML='<p class="mut">Belum ada permintaan dimuat. Ketuk tombol di atas, lalu pilih file <b>permintaan-akses-….json</b> yang dibagikan guru ke email sekolah (bisa pilih banyak sekaligus).</p>';return}
+  box.innerHTML=daftarPermintaan.map(function(r,i){
+    var k=keputusanPermintaan(r,state.role);
+    var aksi=r._hasil?'<b>'+esc(r._hasil)+'</b>'
+      :k==="tunggu-kepsek"?'<span class="mut">Menunggu persetujuan Kepala Sekolah</span>'
+      :'<button class="btn small" onclick="setujuiPermintaan('+i+')">Setujui &amp; Bagikan</button>';
+    return '<div style="border-top:1px solid #e5e7eb;padding:10px 0"><b>'+esc(r.nama||"-")+'</b> • '+esc(r.email)
+      +'<br>'+esc(r.role)+(r.rombelList&&r.rombelList.length?' • '+esc(r.rombelList.join(", ")):'')
+      +(r.mapel?' • '+esc(r.mapel):'')+'<br><span class="mut">Diminta '+fmtTime(r.dimintaPada)+'</span><br>'+aksi+'</div>';
+  }).join("");
+}
+window.setujuiPermintaan=function(i){
+  var r=daftarPermintaan[i];if(!r)return;
+  if(mode!=="drive"||!driveFileId){toast("File Drive bersama belum terhubung");return}
+  bagikanFileKe(r.email,"writer").then(function(){
+    daftarkanPengguna(r,"aktif");collectDB();return saveAll(true);
+  }).then(function(){
+    r._hasil="✅ Disetujui & dibagikan — guru tinggal masuk lagi dan memilih file data bersama.";
+    renderPermintaan();toast("Akses diberikan ke "+r.email);
+  }).catch(function(e){r._hasil="Gagal: "+e.message;renderPermintaan()});
+};
+window.pilihPermintaanAkses=function(){
+  if(!CFG.GOOGLE_API_KEY||!CFG.GOOGLE_APP_ID){toast("Google Picker belum dikonfigurasi");return}
+  function open(){
+    var view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes("application/json").setOwnedByMe(false);
+    new google.picker.PickerBuilder().setAppId(CFG.GOOGLE_APP_ID).setOAuthToken(token)
+      .setDeveloperKey(CFG.GOOGLE_API_KEY).addView(view)
+      .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+      .setCallback(function(data){
+        if(data.action!==google.picker.Action.PICKED||!data.docs)return;
+        Promise.all(data.docs.map(function(d){return downloadJson(d.id).catch(function(){return null})}))
+        .then(function(list){
+          daftarPermintaan=list.filter(function(r){return r&&r.jenis==="permintaan-akses-guru"});
+          if(!daftarPermintaan.length){toast("File pilihan bukan file permintaan akses guru");renderPermintaan();return}
+          renderPermintaan();
+          var otomatis=daftarPermintaan.filter(function(r){return keputusanPermintaan(r,state.role)==="otomatis"&&!r._hasil});
+          if(!otomatis.length)return;
+          toast("Menyetujui otomatis "+otomatis.length+" guru…");
+          otomatis.reduce(function(chain,r){
+            return chain.then(function(){return bagikanFileKe(r.email,"writer")
+              .then(function(){daftarkanPengguna(r,"aktif");
+                r._hasil="✅ Disetujui otomatis & dibagikan — guru tinggal masuk lagi dan memilih file data bersama."})
+              .catch(function(e){r._hasil="Gagal: "+e.message})});
+          },Promise.resolve()).then(function(){collectDB();return saveAll(true)})
+            .then(function(){renderPermintaan();toast("Permintaan guru selesai diproses")})
+            .catch(function(){renderPermintaan()});
+        });
+      }).build().setVisible(true);
+  }
+  if(window.google&&google.picker)open();
+  else{var sc=document.createElement("script");sc.src="https://apis.google.com/js/api.js";
+    sc.onload=function(){gapi.load("picker",open)};document.head.appendChild(sc)}
+};
+
 window.startLocal=function(){
   var e=($("email").value||"").trim();
   if(e.indexOf("@")<1){toast("Tulis email pribadi yang benar untuk mode lokal");return}
@@ -317,6 +447,9 @@ VIEWS.drive=function(){
     +'<label class="f">Email penerima</label><input type="email" id="shareEmail" placeholder="guru@gmail.com">'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn small" onclick="shareDataFile()">Bagikan ke Email Ini</button></div>'
     +'<p class="mut" id="shareMsg"></p></div>'
+    +'<div class="card"><h3>Permintaan Akses Guru (Otomatis)</h3><p class="mut">Guru yang baru masuk otomatis mengirim file permintaan ke email sekolah. Ketuk tombol ini lalu pilih file <b>permintaan-akses-….json</b> dari guru (bisa banyak sekaligus): <b>Guru Kelas/Guru Mapel langsung disetujui dan dibagikan otomatis</b>; TU/Kepala Sekolah menunggu persetujuan Kepala Sekolah.</p>'
+    +'<button class="btn small" onclick="pilihPermintaanAkses()">Muat Permintaan Akses Guru</button>'
+    +'<div id="permintaanBox" style="margin-top:8px"></div></div>'
    :'<div class="card"><h3>File Data Bersama</h3><p class="mut">File data bersama dibagikan oleh Kepala Sekolah/TU ke email Anda.</p></div>';
   $("main").innerHTML=head("Data & Google Drive","Status penyimpanan dan cadangan data sekolah.")
    +(adaSisaContoh()?'<div class="card" style="border:2px solid #b45309"><h3>Data Contoh Masih Ada</h3><p class="mut">Aplikasi ini masih memuat data contoh bawaan. Ketuk tombol ini untuk menghapus data contoh saja; data asli yang sudah Anda isi tidak ikut terhapus.</p><button class="btn" onclick="clearSample()">Kosongkan Data Contoh</button></div>':"")
