@@ -1545,6 +1545,7 @@ var SISWA_APP_ID="aplikasi-siswa-sd-bina-bangsa-01";
 var HASIL_SISWA_ID="hasil-siswa-sd-bina-bangsa-01";
 var PAKET_SISWA_NAME="paket-siswa.json";
 var SISWA_URL="https://sdbinabangsa92-create.github.io/aplikasi-guru-sd-binabangsa-01/siswa.html";
+var PAKET_ENDPOINT="https://script.google.com/macros/s/AKfycbweY57QRjJMlBQx6s_scZ7BQSfUUVkoxgmlyChpRsVVuAfDodqDywBZK2GmlZaQqJSo-g/exec";
 var SISWA_ITER=120000;
 var siswaAppState={msg:"",err:false,laporan:"",hasil:[],hasilMsg:"",hasilErr:false,
   ocrButir:[],ocrTeks:"",ocrMsg:"",ocrErr:false,ocrImgUrl:"",ocrJudul:"",ocrMapel:"",ocrKelas:"",ocrWaktu:"35 menit",sibuk:""};
@@ -2198,6 +2199,11 @@ function siapkanPayloadTerbit(abaikanLama){
   if(!kelasList.length)return Promise.reject(new Error("Tidak ada kelas dalam akses Anda."));
   var ambilLama;
   if(abaikanLama)ambilLama=Promise.resolve(null);
+  else if(PAKET_ENDPOINT){
+    ambilLama=fetch(PAKET_ENDPOINT+"?segar=1",{cache:"no-store"}).then(function(r){return r.json()})
+     .then(function(lama){return (lama&&lama.app===SISWA_APP_ID)?lama:null})
+     .catch(function(){return null});
+  }
   else if(DB.siswaApp.fileId){
     ambilLama=downloadJson(DB.siswaApp.fileId).then(function(lama){
       if(!lama||lama.app!==SISWA_APP_ID)
@@ -2251,23 +2257,20 @@ window.terbitkanSiswaApp=function(){
   setSiswaAppMsg("Menerbitkan ke Aplikasi Siswa… menyiapkan hash siswa dan paket soal.",false,"");
   go("siswaApp");
   siapkanPayloadTerbit(false).then(function(hasil){
-    var simpan=DB.siswaApp.fileId
-      ?updateJsonFile(DB.siswaApp.fileId,hasil.payload)
-        .then(function(){return{id:DB.siswaApp.fileId}})
-      :ensureFolder().then(function(fid){
+    /* Selalu buat file paket baru milik guru yang menerbitkan, lalu
+       bagikan ke akun sekolah + anyone-reader dan catat ID-nya di data
+       bersama. Endpoint akun sekolah mengikuti ID tercatat itu, jadi
+       guru mana pun bisa menerbitkan tanpa file harus milik sekolah. */
+    var simpan=ensureFolder().then(function(fid){
           return createJsonFile(PAKET_SISWA_NAME,hasil.payload,[fid])});
     return simpan.then(function(c){
       DB.siswaApp.fileId=c.id||DB.siswaApp.fileId;
-      collectDB();markDirty();
-      return api("drive/v3/files/"+DB.siswaApp.fileId+"/permissions?fields=permissions(type,role)")
-       .then(function(r){
-         var sudah=(r.permissions||[]).some(function(p){
-           return p.type==="anyone"&&(p.role==="reader"||p.role==="writer")});
-         if(sudah)return null;
-         return api("drive/v3/files/"+DB.siswaApp.fileId+"/permissions",{method:"POST",
-           headers:{"Content-Type":"application/json"},
-           body:JSON.stringify({type:"anyone",role:"reader"})});
-       })
+      collectDB();
+      var bagi=function(body){return api("drive/v3/files/"+DB.siswaApp.fileId+"/permissions",{method:"POST",
+           headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})};
+      return bagi({type:"anyone",role:"reader"})
+       .then(function(){return bagi({type:"user",role:"reader",emailAddress:CFG.SCHOOL_EMAIL})})
+       .then(function(){return saveAll(true)})
        .then(function(){return{hasil:hasil,berbagiOk:true}},
              function(e){return{hasil:hasil,berbagiOk:false,berbagiErr:e}});
     });
