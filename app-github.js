@@ -16,7 +16,7 @@ function $(id){return document.getElementById(id)}
 function nowISO(){return new Date().toISOString()}
 function fmtTime(iso){if(!iso)return"belum pernah";try{return new Date(iso).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}catch(e){return iso}}
 function setStatus(t){var e=$("syncStatus");if(e)e.textContent=t;var e2=$("driveStatusText");if(e2)e2.textContent=t}
-function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],mapelTambahan:[],contoh:false,dataBersih:2}}
+function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],mapelTambahan:[],siswaApp:{fileId:"",garamKelas:{}},tugasPengumpulan:[],contoh:false,dataBersih:2}}
 function sampleDB(){return emptyDB()}
 
 /* ---------- pembersihan data contoh bawaan (sekali, ditandai dataBersih) ----------
@@ -74,6 +74,7 @@ function bersihkanDataContoh(paksa){
 function applyDB(){
   var _dibuangContoh=bersihkanDataContoh(false);
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
+  pastikanSiswaAppDB();
   siswa=DB.siswa||[];jurnal=DB.jurnal||[];catatan=DB.catatan||[];agenda=DB.agenda||[];
   tugas=DB.tugas||[];inventaris=DB.inventaris||[];pengumuman=DB.pengumuman||[];paketSoal=DB.paketSoal||[];
   state.kkm=DB.kkm||75;
@@ -82,6 +83,7 @@ function applyDB(){
 }
 function collectDB(){
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
+  pastikanSiswaAppDB();
   DB.siswa=siswa;DB.jurnal=jurnal;DB.catatan=catatan;DB.agenda=agenda;DB.tugas=tugas;
   DB.inventaris=inventaris;DB.pengumuman=pengumuman;DB.paketSoal=paketSoal;DB.kkm=state.kkm;
   if(me){DB.cepatPribadi=DB.cepatPribadi||{};DB.cepatPribadi[me.email]=cepat}
@@ -728,6 +730,7 @@ function kartuKelolaMapel(kelasAwal){
 }
 function pastikanDB(){
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];DB.mapelTambahan=DB.mapelTambahan||[];
+  pastikanSiswaAppDB();
   return DB;
 }
 function migrasiNilaiLama(){
@@ -1527,6 +1530,1059 @@ window.gabungDariApk=function(input){
 /*KIRIM-DRIVE-SELESAI*/
 
 
+/* ===== APLIKASI SISWA (guru menerbitkan dari Aplikasi Guru) =====
+   Siswa TIDAK memakai kode kelas dan tidak ada login guru di Aplikasi
+   Siswa. Siswa masuk dengan nama + kelas + NISN seperti di Data Siswa.
+   Yang diterbitkan ke Drive hanya paket-siswa.json (anyone-with-link
+   reader) berisi soal pilihan ganda lengkap + tugas yang diterbitkan
+   dan hash PBKDF2 tiap siswa kelas itu — TANPA nama/NISN polos, tanpa
+   nilai, absensi, atau isi data-sekolah.json. NISN bukan kata sandi
+   rahasia: teman yang tahu nama+kelas+NISN siswa lain secara teori
+   bisa masuk atas namanya, jadi hanya latihan/tugas biasa yang
+   diterbitkan, bukan ulangan rahasia, dan guru memeriksa hasil yang
+   masuk saat menggabungkannya di halaman ini. */
+var SISWA_APP_ID="aplikasi-siswa-sd-bina-bangsa-01";
+var HASIL_SISWA_ID="hasil-siswa-sd-bina-bangsa-01";
+var PAKET_SISWA_NAME="paket-siswa.json";
+var SISWA_URL="https://sdbinabangsa92-create.github.io/aplikasi-guru-sd-binabangsa-01/siswa.html";
+var SISWA_ITER=120000;
+var siswaAppState={msg:"",err:false,laporan:"",hasil:[],hasilMsg:"",hasilErr:false,
+  ocrButir:[],ocrTeks:"",ocrMsg:"",ocrErr:false,ocrImgUrl:"",ocrJudul:"",ocrMapel:"",ocrKelas:"",ocrWaktu:"35 menit",sibuk:""};
+
+function pastikanSiswaAppDB(){
+  if(!DB)return DB;
+  if(!DB.siswaApp||typeof DB.siswaApp!=="object"||Array.isArray(DB.siswaApp))DB.siswaApp={fileId:"",garamKelas:{}};
+  if(typeof DB.siswaApp.fileId!=="string")DB.siswaApp.fileId=DB.siswaApp.fileId?String(DB.siswaApp.fileId):"";
+  if(!DB.siswaApp.garamKelas||typeof DB.siswaApp.garamKelas!=="object"||Array.isArray(DB.siswaApp.garamKelas))DB.siswaApp.garamKelas={};
+  /* keputusan Hairul: tidak ada kode kelas siswa */
+  if("kelasKode" in DB.siswaApp)delete DB.siswaApp.kelasKode;
+  if(!Array.isArray(DB.tugasPengumpulan))DB.tugasPengumpulan=[];
+  return DB;
+}
+function kelasDiampuSiswa(){
+  if(fullAccess())return KELAS.slice();
+  var list=(state.rombelList&&state.rombelList.length)?state.rombelList:[state.rombel];
+  return list.filter(function(k){return KELAS.indexOf(k)>=0});
+}
+function normalisasiNamaSiswa(nama){
+  return String(nama||"").trim().replace(/\s+/g," ").toUpperCase();
+}
+function nisnAngka(nisn){return String(nisn==null?"":nisn).replace(/\D/g,"")}
+function teksHashSiswa(nisn,nama,kelas){
+  return nisnAngka(nisn)+"|"+normalisasiNamaSiswa(nama)+"|"+String(kelas||"").trim().replace(/\s+/g,"").toUpperCase();
+}
+function bytesKeHex(bytes){
+  var out="";for(var i=0;i<bytes.length;i++)out+=("0"+bytes[i].toString(16)).slice(-2);return out;
+}
+function hexKeBytes(hex){
+  hex=String(hex||"").trim().toLowerCase();
+  if(!/^[0-9a-f]*$/.test(hex)||hex.length%2)throw new Error("Garam kelas tidak valid (bukan hex).");
+  var out=new Uint8Array(hex.length/2);
+  for(var i=0;i<out.length;i++)out[i]=parseInt(hex.substr(i*2,2),16);
+  return out;
+}
+function buatGaramKelas(){
+  if(!window.crypto||!crypto.getRandomValues)throw new Error("Peramban ini tidak mendukung pembuatan garam acak yang aman.");
+  var b=new Uint8Array(16);crypto.getRandomValues(b);return bytesKeHex(b);
+}
+/* PBKDF2-HMAC-SHA256, garam = garamKelas (hex), kata sandi =
+   "NISN|NAMA|KELAS" ternormalisasi, keluaran 256-bit hex.
+   Implementasi Aplikasi Siswa harus memakai persis rumus ini. */
+function hashSiswa(nisn,nama,kelas,garamHex,iter){
+  if(!window.crypto||!crypto.subtle||!crypto.subtle.importKey)
+    return Promise.reject(new Error("Peramban ini tidak mendukung WebCrypto (butuh HTTPS). Buka aplikasi dari link web resmi di Chrome."));
+  var teks=teksHashSiswa(nisn,nama,kelas),salt;
+  try{salt=hexKeBytes(garamHex)}catch(e){return Promise.reject(e)}
+  return crypto.subtle.importKey("raw",new TextEncoder().encode(teks),"PBKDF2",false,["deriveBits"])
+   .then(function(key){
+     return crypto.subtle.deriveBits({name:"PBKDF2",salt:salt,iterations:iter||SISWA_ITER,hash:"SHA-256"},key,256);
+   }).then(function(bits){return bytesKeHex(new Uint8Array(bits))});
+}
+function hashSemuaSiswa(daftar,kelas,garamHex,iter){
+  /* beberapa sekaligus agar kelas besar tidak terlalu lama, tapi
+     tidak membanjiri CPU HP guru */
+  var hasil=new Array(daftar.length),i=0;
+  function pekerja(){
+    if(i>=daftar.length)return Promise.resolve();
+    var idx=i++,s=daftar[idx];
+    return hashSiswa(s.nisn,s.nama,kelas,garamHex,iter).then(function(h){hasil[idx]=h;return pekerja()});
+  }
+  var pekerjaList=[];for(var p=0;p<Math.min(6,daftar.length);p++)pekerjaList.push(pekerja());
+  return Promise.all(pekerjaList).then(function(){return hasil});
+}
+function butirPGLengkap(b){
+  if(!b)return false;
+  if(b.tipe&&b.tipe!=="Pilihan Ganda")return false;
+  if(!String(b.pertanyaan||"").trim())return false;
+  if(!Array.isArray(b.pilihan)||b.pilihan.length<4)return false;
+  for(var i=0;i<4;i++)if(!String(b.pilihan[i]==null?"":b.pilihan[i]).trim())return false;
+  return /^[A-D]$/.test(String(b.kunci||"").trim().toUpperCase());
+}
+function salinButirTerbit(b){
+  return{id:String(b.id||""),pertanyaan:String(b.pertanyaan||"").trim(),
+    pilihan:[0,1,2,3].map(function(i){return String(b.pilihan[i]).trim()}),
+    kunci:String(b.kunci).trim().toUpperCase(),
+    pembahasan:String(b.pembahasan||""),
+    skor:(b.skor===""||b.skor==null||isNaN(+b.skor))?10:+b.skor};
+}
+function idTugasSiswa(t){
+  if(t&&t.id)return String(t.id);
+  var dasar=String((t&&t.judul)||"")+"|"+String((t&&t.kelas)||"")+"|"+String((t&&t.tempo)||"");
+  var h=5381;for(var i=0;i<dasar.length;i++)h=((h<<5)+h+dasar.charCodeAt(i))>>>0;
+  return "tugas-"+h.toString(36);
+}
+function salinTugasTerbit(t){
+  return{id:idTugasSiswa(t),judul:String(t.judul||""),kelas:String(t.kelas||""),
+    mapel:String(t.mapel||""),tempo:String(t.tempo||""),
+    isi:String(t.isi||t.keterangan||""),status:String(t.status||"Berlangsung")};
+}
+/* Membangun payload terbit dengan menggabung payload lama: kelas yang
+   tidak diampu guru ini dipertahankan persis; untuk Guru Mapel, paket
+   mapel lain di kelas yang sama juga dipertahankan. opts:
+   {kelasList,paketList,tugasList,siswaList,garamKelas,oleh,
+    diterbitkanPada,mapelSaja} — garamKelas dimutasi (garam baru /
+   garam lama yang diadopsi) agar pemanggil menyimpannya ke DB. */
+function bangunPayloadSiswa(payloadLama,opts){
+  opts=opts||{};
+  var kelasList=opts.kelasList||[],paketList=opts.paketList||[],
+      tugasList=opts.tugasList||[],siswaList=opts.siswaList||[],
+      garamKelas=opts.garamKelas||{};
+  var lama=(payloadLama&&payloadLama.kelas&&typeof payloadLama.kelas==="object")
+    ?JSON.parse(JSON.stringify(payloadLama.kelas)):{};
+  var laporan={kelas:{},totalPaketDilewati:0,totalButirDilewati:0,kelasTanpaSiswa:[]};
+  var rantai=Promise.resolve();
+  kelasList.forEach(function(kelas){
+    rantai=rantai.then(function(){
+      var siswaKelas=siswaList.filter(function(s){
+        return s&&s.kelas===kelas&&nisnAngka(s.nisn)&&normalisasiNamaSiswa(s.nama)});
+      var siswaTanpaNisn=siswaList.filter(function(s){
+        return s&&s.kelas===kelas&&!(nisnAngka(s.nisn)&&normalisasiNamaSiswa(s.nama))}).length;
+      if(!garamKelas[kelas]&&lama[kelas]&&lama[kelas].garamKelas)
+        garamKelas[kelas]=String(lama[kelas].garamKelas);
+      if(!garamKelas[kelas])garamKelas[kelas]=buatGaramKelas();
+      var paketKelas=[],dilewati=0,butirDilewati=0,sudahPaket={};
+      paketList.filter(function(p){return p&&p.kelas===kelas}).forEach(function(p){
+        var butir=(p.butir||[]).filter(butirPGLengkap).map(salinButirTerbit);
+        butirDilewati+=(p.butir||[]).length-butir.length;
+        if(!butir.length){dilewati++;return}
+        var id=String(p.id||"");if(id&&sudahPaket[id])return;if(id)sudahPaket[id]=1;
+        paketKelas.push({id:id,judul:String(p.judul||""),jenis:String(p.jenis||"Latihan"),
+          kelas:String(p.kelas||kelas),mapel:String(p.mapel||""),
+          waktu:String(p.waktu||""),petunjuk:String(p.petunjuk||""),butir:butir});
+      });
+      if(opts.mapelSaja&&lama[kelas]&&Array.isArray(lama[kelas].paket)){
+        lama[kelas].paket.forEach(function(p){
+          if(p&&p.mapel!==opts.mapelSaja&&!(p.id&&sudahPaket[p.id])){
+            paketKelas.push(p);if(p.id)sudahPaket[p.id]=1;}});
+      }
+      var tugasKelas=[],sudahTugas={};
+      tugasList.filter(function(t){return t&&t.kelas===kelas&&String(t.judul||"").trim()})
+       .forEach(function(t){
+         var salin=salinTugasTerbit(t);
+         if(sudahTugas[salin.id])return;sudahTugas[salin.id]=1;tugasKelas.push(salin);});
+      laporan.kelas[kelas]={siswa:siswaKelas.length,siswaTanpaNisn:siswaTanpaNisn,
+        paket:paketKelas.length,paketDilewati:dilewati,butirDilewati:butirDilewati,
+        tugas:tugasKelas.length};
+      laporan.totalPaketDilewati+=dilewati;laporan.totalButirDilewati+=butirDilewati;
+      if(!siswaKelas.length)laporan.kelasTanpaSiswa.push(kelas);
+      return hashSemuaSiswa(siswaKelas,kelas,garamKelas[kelas],SISWA_ITER)
+       .then(function(hashes){
+         lama[kelas]={garamKelas:garamKelas[kelas],iter:SISWA_ITER,
+           siswaHash:hashes,paket:paketKelas,tugas:tugasKelas};
+       });
+    });
+  });
+  return rantai.then(function(){
+    return{payload:{app:SISWA_APP_ID,version:1,
+      diterbitkanPada:opts.diterbitkanPada||nowISO(),oleh:opts.oleh||"",
+      kelas:lama},laporan:laporan};
+  });
+}
+function linkSiswaKelas(fileId,kelas){
+  return SISWA_URL+"?paket="+encodeURIComponent(fileId)+"&kelas="+encodeURIComponent(kelas);
+}
+function teksWaSiswa(fileId,kelas){
+  return "Assalamualaikum Bapak/Ibu dan anak-anak kelas "+kelas+".\n\n"
+   +"Latihan soal dan tugas kelas "+kelas+" sekarang bisa dikerjakan di Aplikasi Siswa SD Bina Bangsa 01:\n"
+   +linkSiswaKelas(fileId,kelas)+"\n\n"
+   +"Cara masuk: buka link di Chrome, lalu isi nama lengkap, kelas "+kelas+", dan NISN anak seperti yang tercatat di data sekolah. Tidak ada kode kelas. Bila lupa NISN, tanyakan kepada guru kelas.\n\n"
+   +"Setelah selesai mengerjakan, kirim Kode Hasil / file hasil kepada guru sesuai arahan guru agar nilai dan tugas tercatat. Terima kasih.";
+}
+function salinTeksSiswa(teks,label){
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(teks).then(function(){toast(label+" disalin")},
+      function(){prompt("Salin "+label.toLowerCase()+" ini:",teks)});
+  else prompt("Salin "+label.toLowerCase()+" ini:",teks);
+}
+/* ---------- gabungkan hasil siswa ---------- */
+function cariSiswaHasil(hasil){
+  var kelas=String((hasil&&hasil.kelas)||"").trim().toUpperCase();
+  var nisn=nisnAngka(hasil&&hasil.nisn);
+  var nama=normalisasiNamaSiswa(hasil&&hasil.nama);
+  if(nisn){
+    var cocok=siswa.filter(function(s){
+      return nisnAngka(s.nisn)===nisn&&String(s.kelas||"").toUpperCase()===kelas});
+    if(cocok.length)return{siswa:cocok[0],
+      namaBeda:normalisasiNamaSiswa(cocok[0].nama)!==nama,alasan:""};
+    var nisnLain=siswa.filter(function(s){return nisnAngka(s.nisn)===nisn});
+    return{siswa:null,namaBeda:false,alasan:nisnLain.length
+      ?"NISN ditemukan di kelas "+nisnLain[0].kelas+", bukan kelas "+(kelas||"?")+" seperti pada hasil"
+      :"NISN tidak ditemukan di Data Siswa kelas "+(kelas||"?")};
+  }
+  if(!nama)return{siswa:null,namaBeda:false,alasan:"hasil tidak memuat NISN maupun nama"};
+  var cocokNama=siswa.filter(function(s){
+    return normalisasiNamaSiswa(s.nama)===nama&&String(s.kelas||"").toUpperCase()===kelas});
+  if(cocokNama.length===1)return{siswa:cocokNama[0],namaBeda:false,alasan:""};
+  if(cocokNama.length>1)return{siswa:null,namaBeda:false,
+    alasan:"ada "+cocokNama.length+" siswa bernama sama di kelas "+kelas+" dan hasil tidak memuat NISN, jadi tidak bisa dipastikan"};
+  return{siswa:null,namaBeda:false,
+    alasan:"nama tidak ditemukan di Data Siswa kelas "+(kelas||"?")+" (hasil tanpa NISN)"};
+}
+function dalamAksesHasil(s){
+  return fullAccess()||kelasDiampuSiswa().indexOf(s.kelas)>=0;
+}
+function buatPratinjauHasil(daftarHasil){
+  return (daftarHasil||[]).map(function(h){
+    var cari=cariSiswaHasil(h||{});
+    var alasan=cari.alasan;
+    if(cari.siswa&&!dalamAksesHasil(cari.siswa))
+      alasan="siswa kelas "+cari.siswa.kelas+" di luar kelas yang Anda ampu";
+    return{hasil:h,siswa:alasan?null:cari.siswa,namaBeda:!!cari.namaBeda,alasan:alasan};
+  });
+}
+function nilaiDariLatihan(l){
+  var v=(l&&l.nilai!==undefined&&l.nilai!==null&&l.nilai!=="")?parseFloat(l.nilai):NaN;
+  if(isNaN(v)&&l&&+l.total>0)v=(+l.benar||0)/+l.total*100;
+  if(isNaN(v))return null;
+  return Math.max(0,Math.min(100,Math.round(v)));
+}
+/* Menggabungkan hasil ke DB (nilaiPertemuan + tugasPengumpulan).
+   Tidak menyimpan sendiri; pemanggil menjalankan sinkronRataRata,
+   collectDB, dan markDirty. Hasil/paket yang sama untuk siswa yang
+   sama tidak menggandakan; yang terbaru (selesaiPada /
+   dikumpulkanPada) menang. Siswa tak cocok dilewati, tidak dibuatkan
+   siswa baru. */
+function gabungkanHasilSiswa(daftarHasil){
+  pastikanDB();
+  var laporan={siswaCocok:0,nilaiMasuk:0,nilaiDiperbarui:0,nilaiDilewati:0,
+    tugasMasuk:0,tugasDiperbarui:0,tugasDilewati:0,takCocok:[],namaBeda:[],catatan:[]};
+  var pratinjau=buatPratinjauHasil(daftarHasil);
+  /* urut lama -> baru agar hasil terbaru yang menang */
+  var urut=pratinjau.slice().sort(function(a,b){
+    return String((a.hasil&&a.hasil.dibuatPada)||"").localeCompare(String((b.hasil&&b.hasil.dibuatPada)||""))});
+  urut.forEach(function(p){
+    var h=p.hasil||{};
+    if(!p.siswa){
+      laporan.takCocok.push({nama:h.nama||"(tanpa nama)",kelas:h.kelas||"?",
+        nisn:h.nisn||"",alasan:p.alasan||"tidak cocok"});
+      return;
+    }
+    var s=p.siswa;laporan.siswaCocok++;
+    if(p.namaBeda)laporan.namaBeda.push({namaHasil:h.nama||"",namaData:s.nama,kelas:s.kelas});
+    (Array.isArray(h.latihan)?h.latihan:[]).slice()
+     .sort(function(a,b){return String(a.selesaiPada||"").localeCompare(String(b.selesaiPada||""))})
+     .forEach(function(l){
+       if(!l||!l.paketId){laporan.nilaiDilewati++;
+         laporan.catatan.push("Latihan tanpa paketId dari "+s.nama+" dilewati.");return}
+       var mapel=String(l.mapel||"").trim()||"Latihan";
+       if(state.role==="Guru Mapel"&&mapel!==state.mapel){laporan.nilaiDilewati++;
+         laporan.catatan.push("Latihan "+mapel+" dari "+s.nama+" di luar mata pelajaran Anda, dilewati.");return}
+       var nilai=nilaiDariLatihan(l);
+       if(nilai===null){laporan.nilaiDilewati++;
+         laporan.catatan.push("Latihan \""+(l.judul||l.paketId)+"\" dari "+s.nama+" tidak memuat nilai yang bisa dibaca, dilewati.");return}
+       var id="siswa-"+l.paketId;
+       var rec=DB.nilaiPertemuan.filter(function(x){return x.id===id&&x.kelas===s.kelas})[0];
+       var selesai=String(l.selesaiPada||h.dibuatPada||"");
+       if(!rec){
+         rec={id:id,kelas:s.kelas,mapel:mapel,
+           pertemuan:pertemuanBerikut(s.kelas,mapel),
+           tanggal:selesai?selesai.slice(0,10):new Date().toISOString().slice(0,10),
+           materi:String(l.judul||"Latihan Aplikasi Siswa"),
+           jenis:"Latihan Aplikasi Siswa",nilai:{},aplikasiSiswaPada:{}};
+         DB.nilaiPertemuan.push(rec);
+       }
+       rec.nilai=rec.nilai||{};rec.aplikasiSiswaPada=rec.aplikasiSiswaPada||{};
+       var lamaPada=rec.aplikasiSiswaPada[s.nisn]||"";
+       if(rec.nilai[s.nisn]!==undefined&&lamaPada&&selesai&&lamaPada>selesai){
+         laporan.nilaiDilewati++;return; /* hasil lebih lama tidak menimpa yang terbaru */
+       }
+       var sudahAda=rec.nilai[s.nisn]!==undefined;
+       if(sudahAda&&rec.nilai[s.nisn]===nilai&&lamaPada===selesai){laporan.nilaiDilewati++;return}
+       rec.nilai[s.nisn]=nilai;rec.aplikasiSiswaPada[s.nisn]=selesai;
+       if(l.judul)rec.materi=String(l.judul);
+       rec.jenis="Latihan Aplikasi Siswa";if(!rec.mapel)rec.mapel=mapel;
+       if(sudahAda)laporan.nilaiDiperbarui++;else laporan.nilaiMasuk++;
+     });
+    (Array.isArray(h.tugas)?h.tugas:[]).slice()
+     .sort(function(a,b){return String(a.dikumpulkanPada||"").localeCompare(String(b.dikumpulkanPada||""))})
+     .forEach(function(t){
+       if(!t||!t.tugasId){laporan.tugasDilewati++;
+         laporan.catatan.push("Pengumpulan tugas tanpa tugasId dari "+s.nama+" dilewati.");return}
+       var id=String(t.tugasId)+"-"+s.nisn;
+       var ada=DB.tugasPengumpulan.filter(function(x){return x.id===id})[0];
+       var pada=String(t.dikumpulkanPada||h.dibuatPada||"");
+       if(ada&&ada.dikumpulkanPada&&pada&&ada.dikumpulkanPada>pada){
+         laporan.tugasDilewati++;return}
+       var isi={id:id,tugasId:String(t.tugasId),judul:String(t.judul||""),
+         kelas:String(t.kelas||s.kelas),nisn:s.nisn,nama:s.nama,
+         jawaban:t.jawaban==null?"":String(t.jawaban),dikumpulkanPada:pada};
+       if(ada){
+         if(ada.jawaban===isi.jawaban&&ada.dikumpulkanPada===pada){laporan.tugasDilewati++;return}
+         Object.keys(isi).forEach(function(k){ada[k]=isi[k]});
+         laporan.tugasDiperbarui++;
+       }else{DB.tugasPengumpulan.push(isi);laporan.tugasMasuk++}
+     });
+  });
+  DB.nilaiPertemuan.sort(function(a,b){
+    return String(a.kelas).localeCompare(String(b.kelas))||
+      String(a.mapel).localeCompare(String(b.mapel))||a.pertemuan-b.pertemuan});
+  DB.tugasPengumpulan.sort(function(a,b){
+    return String(b.dikumpulkanPada||"").localeCompare(String(a.dikumpulkanPada||""))});
+  return laporan;
+}
+function decodeKodeHasil(teks){
+  teks=String(teks||"").trim();
+  if(!teks)throw new Error("Kolom Kode Hasil masih kosong.");
+  if(teks.charAt(0)==="{"||teks.charAt(0)==="[")return JSON.parse(teks);
+  var b64=teks.replace(/^data:[^,]*,/,"").replace(/\s+/g,"")
+    .replace(/-/g,"+").replace(/_/g,"/");
+  while(b64.length%4)b64+="=";
+  var bin;
+  try{bin=atob(b64)}catch(e){throw new Error("Kode Hasil tidak bisa dibaca (bukan base64 yang benar). Minta siswa menyalin ulang seluruh kodenya.")}
+  var bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  var json=new TextDecoder("utf-8").decode(bytes);
+  try{return JSON.parse(json)}catch(e){
+    throw new Error("Kode Hasil terbaca tetapi isinya bukan data hasil siswa. Minta siswa menyalin ulang seluruh kodenya.")}
+}
+function normalisasiDaftarHasil(data,sumber){
+  var daftar=Array.isArray(data)?data:[data];
+  daftar.forEach(function(h){
+    if(!h||typeof h!=="object")
+      throw new Error(sumber+" bukan file hasil siswa.");
+    if(h.app&&h.app!==HASIL_SISWA_ID)
+      throw new Error(sumber+" bukan file hasil Aplikasi Siswa (app: "+h.app+").");
+    if(!h.nama&&!h.nisn)
+      throw new Error(sumber+" tidak memuat nama/NISN siswa.");
+  });
+  return daftar;
+}
+
+/* ---------- parser teks soal (hasil OCR / tempelan) ---------- */
+function bersihkanBarisSoal(baris){
+  return String(baris||"").replace(/\*\*/g,"").replace(/__/g,"")
+    .replace(/\s+/g," ").trim();
+}
+/* Memecah baris yang memuat pilihan sebaris, mis.
+   "a. 12 b. 14 c. 16 d. 18" atau pertanyaan + pilihan sebaris.
+   Mengembalikan {awal, pilihan:{A..}} atau null bila tidak ada
+   penanda pilihan yang berurutan. */
+function pecahPilihanSebaris(baris,hurufBerikut){
+  var pola=/(?:^|\s)\(?([A-Da-d])\s*[.)\]:]\s*/g,m,temu=[];
+  while((m=pola.exec(baris))!==null)
+    temu.push({huruf:m[1].toUpperCase(),mulai:m.index,isiMulai:pola.lastIndex});
+  if(!temu.length)return null;
+  /* penanda harus berurutan mulai dari huruf yang diharapkan (atau A) */
+  var mulaiDari=temu[0].huruf;
+  if(mulaiDari!=="A"&&mulaiDari!==hurufBerikut)return null;
+  for(var i=1;i<temu.length;i++)
+    if(temu[i].huruf!==String.fromCharCode(temu[i-1].huruf.charCodeAt(0)+1))return null;
+  if(temu.length===1&&temu[0].mulai>0&&mulaiDari!=="A")return null;
+  var pilihan={};
+  temu.forEach(function(t,i){
+    var akhir=(i+1<temu.length)?temu[i+1].mulai:baris.length;
+    pilihan[t.huruf]=baris.slice(t.isiMulai,akhir).trim();
+  });
+  return{awal:baris.slice(0,temu[0].mulai).trim(),pilihan:pilihan};
+}
+function parseTeksSoalGambar(teks){
+  var barisList=String(teks||"").replace(/\r/g,"").split("\n");
+  var hasil=[],kini=null,mode="pertanyaan",hurufKini=null;
+  function mulaiSoal(awal){
+    kini={pertanyaan:awal||"",pilihan:["","","",""],kunci:"",pembahasan:"",skor:10};
+    hasil.push(kini);mode="pertanyaan";hurufKini=null;
+  }
+  function hurufBerikut(){
+    if(!kini)return "A";
+    for(var i=0;i<4;i++)if(!kini.pilihan[i])return "ABCD"[i];
+    return null;
+  }
+  function tambahPilihan(pilihan){
+    Object.keys(pilihan).forEach(function(h){
+      kini.pilihan["ABCD".indexOf(h)]=pilihan[h];hurufKini=h;});
+    mode="pilihan";
+  }
+  barisList.forEach(function(barisMentah){
+    var baris=bersihkanBarisSoal(barisMentah);
+    if(!baris)return;
+    var kunciGlobal=baris.match(/^kunci(?:\s*jawaban)?\s*[:\-]?\s*((?:\d+\s*[.)]?\s*[A-Da-d][\s,;]*)+)$/i);
+    if(kunciGlobal&&/\d/.test(kunciGlobal[1])&&hasil.length){
+      var pasang=kunciGlobal[1].match(/(\d+)\s*[.)]?\s*([A-Da-d])/g)||[];
+      pasang.forEach(function(p){
+        var mm=p.match(/(\d+)\s*[.)]?\s*([A-Da-d])/);
+        var soal=hasil[+mm[1]-1];if(soal)soal.kunci=mm[2].toUpperCase();});
+      return;
+    }
+    var mKunci=baris.match(/^(?:kunci(?:\s*jawaban)?|jawaban(?:\s*benar)?)\s*[:\-]\s*\(?([A-Da-d])\b\.?\)?\s*(.*)$/i);
+    if(mKunci&&kini){
+      kini.kunci=mKunci[1].toUpperCase();mode="kunci";
+      if(mKunci[2])kini.pembahasan=(kini.pembahasan?kini.pembahasan+" ":"")+mKunci[2];
+      return;
+    }
+    var mPembahasan=baris.match(/^pembahasan\s*[:\-]\s*(.*)$/i);
+    if(mPembahasan&&kini){
+      kini.pembahasan=(kini.pembahasan?kini.pembahasan+" ":"")+mPembahasan[1];
+      mode="pembahasan";return;
+    }
+    var mNomor=baris.match(/^(?:soal\s*)?(\d{1,3})(?:\s*[.)\]:]\s+|\s*\)\s*|\s+-\s+)(.*)$/i);
+    if(mNomor){
+      mulaiSoal("");
+      baris=mNomor[2];
+      if(!baris)return;
+    }else if(!kini){
+      mulaiSoal("");
+    }
+    var pecah=pecahPilihanSebaris(baris,hurufBerikut());
+    if(pecah){
+      if(pecah.awal){
+        if(mode==="pilihan"&&hurufKini)
+          kini.pilihan["ABCD".indexOf(hurufKini)]+=" "+pecah.awal;
+        else kini.pertanyaan=(kini.pertanyaan?kini.pertanyaan+" ":"")+pecah.awal;
+      }
+      tambahPilihan(pecah.pilihan);
+      return;
+    }
+    if(mode==="pilihan"&&hurufKini)
+      kini.pilihan["ABCD".indexOf(hurufKini)]=
+        (kini.pilihan["ABCD".indexOf(hurufKini)]+" "+baris).trim();
+    else if(mode==="pembahasan"||mode==="kunci")
+      kini.pembahasan=(kini.pembahasan?kini.pembahasan+" ":"")+baris;
+    else kini.pertanyaan=(kini.pertanyaan?kini.pertanyaan+" ":"")+baris;
+  });
+  return hasil.filter(function(b){
+    return b.pertanyaan||b.pilihan.some(function(p){return p})||b.kunci;
+  }).map(function(b){
+    b.pertanyaan=b.pertanyaan.trim();
+    b.pilihan=b.pilihan.map(function(p){return String(p||"").trim()});
+    b.pembahasan=b.pembahasan.trim();
+    return b;
+  });
+}
+function butirOcrLengkap(b){
+  return !!(b&&String(b.pertanyaan||"").trim()&&
+    b.pilihan&&b.pilihan.length>=4&&
+    b.pilihan.slice(0,4).every(function(p){return String(p||"").trim()})&&
+    /^[A-D]$/.test(String(b.kunci||"").toUpperCase()));
+}
+var CONTOH_TEKS_SOAL_OCR=
+ "CONTOH TEKS SOAL (untuk menguji pembaca soal, bukan soal sungguhan)\n"
+ +"1. Hasil dari 7 x 8 adalah ....\n"
+ +"a. 54 b. 56 c. 63 d. 64\n"
+ +"Kunci: B\n"
+ +"2. Ibu kota Provinsi Jawa Barat adalah ....\n"
+ +"A. Semarang\nB. Bandung\nC. Surabaya\nD. Yogyakarta\n"
+ +"Kunci: B\nPembahasan: Bandung adalah ibu kota Jawa Barat.\n"
+ +"3. Kata yang merupakan kata kerja adalah ....\n"
+ +"a. meja\nb. berlari\nc. biru\nd. sekolah\n";
+/* ---------- halaman Aplikasi Siswa ---------- */
+MENUS.forEach(function(g){
+  if(g.g==="Pembelajaran"&&!g.items.some(function(it){return it[0]==="siswaApp"}))
+    g.items.push(["siswaApp","🎒","Aplikasi Siswa"]);});
+function ringkasanKelasSiswa(kelas){
+  var siswaKelas=siswa.filter(function(s){return s.kelas===kelas});
+  var bisaMasuk=siswaKelas.filter(function(s){
+    return nisnAngka(s.nisn)&&normalisasiNamaSiswa(s.nama)}).length;
+  var paket=myPaketSoal().filter(function(p){return p.kelas===kelas});
+  var siap=paket.filter(function(p){
+    return (p.butir||[]).some(butirPGLengkap)}).length;
+  var tugasKelas=myTugas().filter(function(t){
+    return t.kelas===kelas&&String(t.judul||"").trim()}).length;
+  return{siswa:siswaKelas.length,bisaMasuk:bisaMasuk,
+    tanpaNisn:siswaKelas.length-bisaMasuk,
+    paketSiap:siap,paketDilewati:paket.length-siap,tugas:tugasKelas};
+}
+function setSiswaAppMsg(msg,err,laporanHtml){
+  siswaAppState.msg=msg||"";siswaAppState.err=!!err;
+  if(laporanHtml!==undefined)siswaAppState.laporan=laporanHtml;
+  var el=$("saTerbitMsg");
+  if(el){el.className="result "+(err?"err":"ok");el.innerHTML=esc(siswaAppState.msg)
+    +(siswaAppState.laporan?"<br>"+siswaAppState.laporan:"");}
+}
+function kartuTerbitSiswa(){
+  pastikanDB();
+  var kelasList=kelasDiampuSiswa(),fileId=DB.siswaApp.fileId;
+  var rows=kelasList.map(function(kelas){
+    var r=ringkasanKelasSiswa(kelas);
+    var link=fileId?linkSiswaKelas(fileId,kelas):"";
+    return "<tr><td><b>"+esc(kelas)+"</b></td>"
+     +"<td>"+r.bisaMasuk+" dari "+r.siswa+" siswa"
+     +(r.tanpaNisn?"<br><span class='pill warn'>"+r.tanpaNisn+" belum ada NISN/nama</span>":"")
+     +(r.bisaMasuk?"":"<br><span class='pill bad'>siswa belum bisa masuk</span>")+"</td>"
+     +"<td>"+r.paketSiap+" paket siap"
+     +(r.paketDilewati?"<br><span class='mut'>"+r.paketDilewati+" dilewati (belum ada pilihan ganda lengkap)</span>":"")+"</td>"
+     +"<td>"+r.tugas+" tugas</td>"
+     +"<td>"+(link
+        ?"<span style='word-break:break-all;font-size:.82rem'>"+esc(link)+"</span>"
+         +"<div style='display:flex;gap:6px;flex-wrap:wrap;margin-top:6px'>"
+         +"<button class='btn small' onclick=\"salinLinkSiswa('"+kelas+"')\">Salin Link</button>"
+         +"<button class='btn small ghost' onclick=\"salinWaSiswa('"+kelas+"')\">Salin Teks WA</button></div>"
+        :"<span class='mut'>terbit dulu untuk mendapat link</span>")
+     +"</td></tr>";
+  }).join("");
+  return '<div class="card"><h3>1. Terbitkan ke Aplikasi Siswa</h3>'
+   +'<p class="mut">Siswa masuk ke Aplikasi Siswa dengan <b>nama lengkap + kelas + NISN</b> seperti di Data Siswa — tidak ada kode kelas dan tidak ada login guru di sana. '
+   +'Tombol di bawah menerbitkan paket pilihan ganda lengkap dan tugas kelas yang Anda ampu'
+   +(state.role==="Guru Mapel"?" (mata pelajaran "+esc(state.mapel)+"; paket mapel lain di kelas yang sama tidak terhapus)":"")
+   +' ke file <b>'+PAKET_SISWA_NAME+'</b> di Drive sekolah. Kelas guru lain yang sudah terbit tidak terhapus.</p>'
+   +'<div class="result err" style="display:block"><b>Penting, baca dulu:</b> paket terbit hanya berisi soal latihan/tugas yang diterbitkan (kunci jawaban ikut untuk pembahasan sesudah siswa menjawab) dan hash siswa — daftar nama/NISN siswa, nilai, dan absensi <b>tidak ikut</b>. '
+   +'Tetapi NISN bukan kata sandi rahasia: teman yang tahu nama, kelas, dan NISN siswa lain secara teori bisa masuk atas namanya. Karena itu <b>jangan terbitkan ulangan rahasia</b> ke Aplikasi Siswa; terbitkan latihan dan tugas biasa saja, dan periksa hasil yang masuk saat menggabungkannya di bawah.</div>'
+   +'<div class="tblwrap" style="margin-top:12px"><table><thead><tr><th>Kelas</th><th>Siswa bisa masuk</th><th>Paket soal</th><th>Tugas</th><th>Link siswa</th></tr></thead><tbody>'
+   +(rows||'<tr><td colspan="5">Tidak ada kelas dalam akses Anda.</td></tr>')
+   +'</tbody></table></div>'
+   +'<p class="mut">Siswa hanya bisa masuk bila nama dan NISN-nya sudah ada di Data Siswa kelas itu. Bila kolom siswa masih 0, isi dulu Data Siswa kelas tersebut, lalu terbitkan lagi. Setiap ada soal/tugas/data siswa baru, ketuk tombol terbitkan lagi agar Aplikasi Siswa terbaru.</p>'
+   +(mode!=="drive"
+     ?'<p class="mut"><b>Mode lokal/APK:</b> penerbitan langsung ke Drive hanya bisa dari versi web yang masuk dengan Google. Di sini Anda bisa mengunduh file paketnya sebagai cadangan.</p>':"")
+   +'<button class="btn" onclick="terbitkanSiswaApp()"'+(siswaAppState.sibuk==="terbit"?" disabled":"")+'>'
+   +(siswaAppState.sibuk==="terbit"?"Menerbitkan…":"🚀 Terbitkan ke Aplikasi Siswa")+'</button>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+   +'<button class="btn ghost" onclick="unduhPaketSiswa()">Unduh '+PAKET_SISWA_NAME+' (cadangan)</button>'
+   +'<button class="btn ghost" onclick="go(\'soal\')">Buat / Ubah Paket Soal</button>'
+   +'<button class="btn ghost" onclick="go(\'tugas\')">Buat / Ubah Tugas</button></div>'
+   +(siswaAppState.msg
+     ?'<div id="saTerbitMsg" class="result '+(siswaAppState.err?"err":"ok")+'">'
+       +esc(siswaAppState.msg)+(siswaAppState.laporan?"<br>"+siswaAppState.laporan:"")+"</div>"
+     :'<div id="saTerbitMsg" class="result"></div>')
+   +'</div>';
+}
+function kartuGabungHasil(){
+  pastikanDB();
+  var pratinjau=buatPratinjauHasil(siswaAppState.hasil);
+  var rows=pratinjau.map(function(p){
+    var h=p.hasil||{};
+    var latihan=(Array.isArray(h.latihan)?h.latihan:[]).map(function(l){
+      var v=nilaiDariLatihan(l);
+      return esc(l.judul||l.paketId||"Latihan")+" — nilai <b>"+(v===null?"?":v)+"</b>"
+        +(l.total?" ("+(+l.benar||0)+"/"+l.total+" benar)":"");}).join("<br>");
+    var tugas=(Array.isArray(h.tugas)?h.tugas:[]).map(function(t){
+      return esc(t.judul||t.tugasId||"Tugas");}).join("<br>");
+    return "<tr><td><b>"+esc(h.nama||"(tanpa nama)")+"</b><br><span class='mut'>Kelas "
+     +esc(h.kelas||"?")+(h.nisn?" • NISN "+esc(h.nisn):" • tanpa NISN")+"</span></td>"
+     +"<td>"+(latihan||"<span class='mut'>tidak ada latihan</span>")+"</td>"
+     +"<td>"+(tugas||"<span class='mut'>tidak ada tugas</span>")+"</td>"
+     +"<td>"+(p.siswa
+        ?"<span class='pill'>cocok: "+esc(p.siswa.nama)+" ("+esc(p.siswa.kelas)+")</span>"
+         +(p.namaBeda?"<br><span class='pill warn'>nama pada hasil beda dari Data Siswa — periksa, NISN yang dipakai</span>":"")
+        :"<span class='pill bad'>tidak cocok — akan dilewati</span><br><span class='mut'>"+esc(p.alasan)+"</span>")
+     +"</td></tr>";
+  }).join("");
+  var cocok=pratinjau.filter(function(p){return p.siswa}).length;
+  return '<div class="card" style="margin-top:14px"><h3>2. Gabungkan Hasil Siswa</h3>'
+   +'<p class="mut">Sesudah siswa selesai, mereka mengirim <b>Kode Hasil</b> atau <b>file hasil</b> kepada guru. Masukkan di sini: nilai latihan masuk ke Nilai &amp; Analisis sebagai pertemuan “Latihan Aplikasi Siswa” (satu pertemuan per paket, hasil yang sama tidak menggandakan, nilai terbaru menang) dan pengumpulan tugas tercatat di bawah. Siswa yang tidak cocok dengan Data Siswa dilaporkan dan dilewati — tidak dibuatkan siswa baru.</p>'
+   +'<label class="f" for="saFileHasil">File hasil siswa (boleh memilih banyak file sekaligus)</label>'
+   +'<input type="file" id="saFileHasil" accept=".json,application/json" multiple onchange="pilihHasilSiswa(this)">'
+   +'<label class="f" for="saKodeHasil">Atau tempel Kode Hasil dari siswa</label>'
+   +'<textarea id="saKodeHasil" placeholder="Tempel seluruh Kode Hasil di sini…" style="min-height:64px"></textarea>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+   +'<button class="btn small" onclick="tempelKodeHasil()">Baca Kode Hasil</button>'
+   +(siswaAppState.hasil.length
+     ?'<button class="btn ghost" onclick="batalPratinjauHasil()">Batalkan Pratinjau</button>':"")
+   +'</div>'
+   +(siswaAppState.hasilMsg
+     ?'<div class="result '+(siswaAppState.hasilErr?"err":"ok")+'">'+esc(siswaAppState.hasilMsg)+"</div>":"")
+   +(pratinjau.length
+     ?'<h4 style="margin:16px 0 8px">Pratinjau: '+pratinjau.length+' hasil, '+cocok+' cocok dengan Data Siswa</h4>'
+      +'<div class="tblwrap"><table><thead><tr><th>Siswa</th><th>Latihan &amp; nilai</th><th>Tugas terkumpul</th><th>Kecocokan</th></tr></thead><tbody>'
+      +rows+'</tbody></table></div>'
+      +'<button class="btn" onclick="gabungHasilSiswaDariPratinjau()"'+(cocok?"":" disabled")+'>Gabungkan Hasil yang Cocok</button>'
+      +'<p class="mut">Sesudah digabung, jangan lupa menerbitkan ulang snapshot wali di menu Akses Wali Murid agar wali melihat nilai baru anaknya.</p>'
+     :"")
+   +'</div>';
+}
+function kartuPengumpulanTugas(){
+  pastikanDB();
+  var kelasList=kelasDiampuSiswa();
+  var daftar=DB.tugasPengumpulan.filter(function(t){
+    return fullAccess()||kelasList.indexOf(t.kelas)>=0}).slice(0,20);
+  var rows=daftar.map(function(t){
+    return "<tr><td><b>"+esc(t.nama||"")+"</b><br><span class='mut'>Kelas "+esc(t.kelas||"")
+     +"</span></td><td>"+esc(t.judul||t.tugasId||"")+"</td>"
+     +"<td>"+esc(fmtTime(t.dikumpulkanPada))+"</td>"
+     +"<td><details><summary>Lihat jawaban</summary><div style='white-space:pre-wrap;margin-top:6px'>"
+     +esc(t.jawaban||"(kosong)")+"</div></details></td></tr>";
+  }).join("");
+  return '<div class="card" style="margin-top:14px"><h3>Pengumpulan Tugas Terbaru</h3>'
+   +(rows
+     ?'<div class="tblwrap"><table><thead><tr><th>Siswa</th><th>Tugas</th><th>Dikumpulkan</th><th>Jawaban</th></tr></thead><tbody>'
+       +rows+"</tbody></table></div>"
+     :'<p class="mut">Belum ada pengumpulan tugas dari Aplikasi Siswa yang digabungkan.</p>')
+   +'</div>';
+}
+function kartuUploadGambarSoal(){
+  var kelasList=kelasDiampuSiswa();
+  var kelasPilih=kelasList.indexOf(siswaAppState.ocrKelas)>=0
+    ?siswaAppState.ocrKelas:(kelasList[0]||"");
+  var mapelList=state.role==="Guru Mapel"?[state.mapel]
+    :(typeof TP_ORDER!=="undefined"?TP_ORDER:
+      ["Matematika","Bahasa Indonesia","IPAS","Pendidikan Pancasila","Bahasa Inggris","PJOK","Seni Budaya"]);
+  var mapelPilih=mapelList.indexOf(siswaAppState.ocrMapel)>=0
+    ?siswaAppState.ocrMapel:(state.role==="Guru Mapel"?state.mapel:"Matematika");
+  var butirHtml=siswaAppState.ocrButir.map(function(b,i){
+    var lengkap=butirOcrLengkap(b);
+    return '<div style="border:1.5px solid '+(lengkap?"var(--line)":"#d9a400")
+     +';background:'+(lengkap?"transparent":"#fff8e1")
+     +';border-radius:14px;padding:12px;margin-top:12px">'
+     +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">Soal '+(i+1)+'</b>'
+     +(lengkap?'<span class="pill">lengkap</span>'
+              :'<span class="pill warn">belum lengkap — lengkapi pertanyaan, 4 pilihan, dan kunci</span>')
+     +'<button class="btn small ghost" onclick="hapusButirOcr('+i+')">Hapus Soal</button></div>'
+     +'<label class="f">Pertanyaan</label><textarea data-ocr-q="'+i+'">'+esc(b.pertanyaan||"")+"</textarea>"
+     +'<div class="grid g2">'+[0,1,2,3].map(function(j){
+        return '<div><label class="f">Pilihan '+"ABCD"[j]+'</label>'
+         +'<input type="text" data-ocr-p="'+i+"-"+j+'" value="'+esc((b.pilihan||[])[j]||"")+'"></div>';
+      }).join("")+"</div>"
+     +'<div class="grid g2"><div><label class="f">Kunci jawaban</label>'
+     +'<select data-ocr-kunci="'+i+'"><option value=""'+(!b.kunci?" selected":"")+'>— belum diisi —</option>'
+     +["A","B","C","D"].map(function(x){
+        return "<option"+(x===b.kunci?" selected":"")+">"+x+"</option>"}).join("")
+     +'</select></div>'
+     +'<div><label class="f">Pembahasan (boleh kosong)</label>'
+     +'<input type="text" data-ocr-bahas="'+i+'" value="'+esc(b.pembahasan||"")+'"></div></div>'
+     +"</div>";
+  }).join("");
+  var lengkapCount=siswaAppState.ocrButir.filter(butirOcrLengkap).length;
+  return '<div class="card" style="margin-top:14px"><h3>3. Upload Gambar Soal</h3>'
+   +'<p class="mut">Foto atau pilih gambar lembar soal pilihan ganda, lalu ketuk <b>Baca Gambar Otomatis</b>. Hasil bacaan dipecah menjadi soal bernomor dengan pilihan A–D dan bisa Anda periksa/edit sebelum disimpan sebagai paket latihan. Pembacaan pertama kali mengunduh bahasa Indonesia+Inggris, jadi butuh internet dan bisa 1–2 menit; hasil OCR tidak selalu tepat, selalu periksa soal dan kuncinya.</p>'
+   +'<label class="f" for="saGambarSoal">Gambar soal (foto / pilih dari galeri)</label>'
+   +'<input type="file" id="saGambarSoal" accept="image/*" onchange="pilihGambarSoal(this)">'
+   +(siswaAppState.ocrImgUrl
+     ?'<div style="margin-top:10px"><img src="'+siswaAppState.ocrImgUrl+'" alt="Pratinjau gambar soal" style="max-width:100%;max-height:360px;border-radius:12px;border:1px solid var(--line)"></div>'
+     :"")
+   +'<button class="btn" onclick="bacaGambarSoal()"'+(siswaAppState.sibuk==="ocr"?" disabled":"")+'>'
+   +(siswaAppState.sibuk==="ocr"?"Membaca gambar…":"📷 Baca Gambar Otomatis")+'</button>'
+   +'<label class="f" for="saTeksSoal">Atau tempel teks soal di sini (bila OCR gagal / soal dari Word/WA)</label>'
+   +'<textarea id="saTeksSoal" placeholder="1. Pertanyaan…&#10;a. … b. … c. … d. …&#10;Kunci: B" style="min-height:110px">'
+   +esc(siswaAppState.ocrTeks||"")+"</textarea>"
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+   +'<button class="btn small" onclick="pecahTeksSoalOcr()">Pecah Teks Jadi Soal</button>'
+   +'<button class="btn small ghost" onclick="contohTeksSoalOcr()">Pakai Contoh Teks Soal (untuk menguji)</button></div>'
+   +(siswaAppState.ocrMsg
+     ?'<div class="result '+(siswaAppState.ocrErr?"err":"ok")+'">'+esc(siswaAppState.ocrMsg)+"</div>":"")
+   +(siswaAppState.ocrButir.length
+     ?'<h4 style="margin:18px 0 0">Hasil pecahan: '+siswaAppState.ocrButir.length+' soal, '
+       +lengkapCount+' lengkap</h4>'
+       +'<p class="mut">Soal bertanda kuning belum lengkap dan tidak akan ikut terbit sampai dilengkapi.</p>'
+       +butirHtml
+       +'<div style="margin-top:12px"><button class="btn ghost" onclick="tambahButirOcr()">+ Tambah Soal</button></div>'
+       +'<h4 style="margin:18px 0 0">Simpan sebagai paket latihan</h4>'
+       +'<div class="grid g2">'
+       +'<div><label class="f" for="saOcrJudul">Judul paket</label>'
+       +'<input type="text" id="saOcrJudul" value="'+esc(siswaAppState.ocrJudul||"")+'" placeholder="Contoh: Latihan Matematika Bab 3"></div>'
+       +'<div><label class="f">Jenis</label><input type="text" value="Latihan" disabled></div>'
+       +'<div><label class="f" for="saOcrKelas">Kelas</label><select id="saOcrKelas">'
+       +kelasList.map(function(k){
+          return "<option"+(k===kelasPilih?" selected":"")+">"+k+"</option>"}).join("")
+       +'</select></div>'
+       +'<div><label class="f" for="saOcrMapel">Mata pelajaran</label><select id="saOcrMapel">'
+       +mapelList.map(function(m){
+          return "<option"+(m===mapelPilih?" selected":"")+">"+esc(m)+"</option>"}).join("")
+       +'</select></div>'
+       +'<div><label class="f" for="saOcrWaktu">Waktu pengerjaan</label>'
+       +'<input type="text" id="saOcrWaktu" value="'+esc(siswaAppState.ocrWaktu||"35 menit")+'"></div>'
+       +'</div>'
+       +'<button class="btn" onclick="simpanPaketOcr()">💾 Simpan Paket Latihan</button>'
+       +'<p class="mut">Sesudah tersimpan, ketuk <b>Terbitkan ke Aplikasi Siswa</b> di kartu 1 agar paket ini muncul di Aplikasi Siswa kelas tujuan.</p>'
+     :"")
+   +'</div>';
+}
+VIEWS.siswaApp=function(){
+  pastikanDB();
+  $("main").innerHTML=head("Aplikasi Siswa",
+    "Guru membuat dan menerbitkan latihan/tugas dari sini; siswa mengerjakan di Aplikasi Siswa dengan nama, kelas, dan NISN. Nilai dan pengumpulan tugas kembali ke sini untuk digabungkan.")
+   +kartuTerbitSiswa()+kartuGabungHasil()+kartuPengumpulanTugas()+kartuUploadGambarSoal();
+};
+/* ---------- aksi terbitkan ---------- */
+function siapkanPayloadTerbit(abaikanLama){
+  pastikanDB();
+  var kelasList=kelasDiampuSiswa();
+  if(!kelasList.length)return Promise.reject(new Error("Tidak ada kelas dalam akses Anda."));
+  var ambilLama;
+  if(abaikanLama)ambilLama=Promise.resolve(null);
+  else if(DB.siswaApp.fileId){
+    ambilLama=downloadJson(DB.siswaApp.fileId).then(function(lama){
+      if(!lama||lama.app!==SISWA_APP_ID)
+        throw new Error("File paket siswa yang tercatat bukan file Aplikasi Siswa, jadi penerbitan dibatalkan agar tidak menimpa file lain.");
+      return lama;
+    },function(e){
+      throw new Error("Gagal membaca paket terbit sebelumnya ("+e.message+"). Penerbitan dibatalkan agar kelas guru lain tidak terhapus; periksa koneksi lalu coba lagi.");
+    });
+  }else{
+    ambilLama=findFile(PAKET_SISWA_NAME,"application/json").then(function(f){
+      if(!f)return null;
+      return downloadJson(f.id).then(function(lama){
+        if(lama&&lama.app===SISWA_APP_ID){DB.siswaApp.fileId=f.id;return lama}
+        return null; /* file bernama sama tapi bukan milik aplikasi ini: buat baru */
+      },function(){return null});
+    });
+  }
+  return ambilLama.then(function(lama){
+    return bangunPayloadSiswa(lama,{
+      kelasList:kelasList,
+      paketList:myPaketSoal(),
+      tugasList:myTugas(),
+      siswaList:siswa,
+      garamKelas:DB.siswaApp.garamKelas,
+      oleh:me?me.email:"",
+      diterbitkanPada:nowISO(),
+      mapelSaja:state.role==="Guru Mapel"?state.mapel:null});
+  });
+}
+function laporanTerbitHtml(laporan){
+  var baris=Object.keys(laporan.kelas).map(function(kelas){
+    var r=laporan.kelas[kelas];
+    return "Kelas <b>"+esc(kelas)+"</b>: "+r.siswa+" siswa bisa masuk, "
+      +r.paket+" paket, "+r.tugas+" tugas"
+      +(r.paketDilewati?", "+r.paketDilewati+" paket dilewati (belum ada pilihan ganda lengkap)":"")
+      +(r.butirDilewati?", "+r.butirDilewati+" butir tidak lengkap tidak ikut":"")
+      +(r.siswaTanpaNisn?", "+r.siswaTanpaNisn+" siswa belum ada NISN/nama":"")
+      +(r.siswa?"":" — <b>siswa kelas ini belum bisa masuk sampai Data Siswa diisi (nama + NISN)</b>")
+      +".";
+  }).join("<br>");
+  return baris;
+}
+window.terbitkanSiswaApp=function(){
+  if(siswaAppState.sibuk)return;
+  if(mode!=="drive"||!token){
+    setSiswaAppMsg("Penerbitan langsung ke Drive hanya bisa dari versi web Aplikasi Guru yang masuk dengan Google. Buka versi web di Chrome, masuk seperti biasa, lalu terbitkan dari menu Aplikasi Siswa. Di mode lokal/APK ini Anda bisa mengunduh file paketnya sebagai cadangan.",true,"");
+    toast("Terbitkan dari versi web yang masuk dengan Google");
+    go("siswaApp");return;
+  }
+  siswaAppState.sibuk="terbit";
+  setSiswaAppMsg("Menerbitkan ke Aplikasi Siswa… menyiapkan hash siswa dan paket soal.",false,"");
+  go("siswaApp");
+  siapkanPayloadTerbit(false).then(function(hasil){
+    var simpan=DB.siswaApp.fileId
+      ?updateJsonFile(DB.siswaApp.fileId,hasil.payload)
+        .then(function(){return{id:DB.siswaApp.fileId}})
+      :ensureFolder().then(function(fid){
+          return createJsonFile(PAKET_SISWA_NAME,hasil.payload,[fid])});
+    return simpan.then(function(c){
+      DB.siswaApp.fileId=c.id||DB.siswaApp.fileId;
+      collectDB();markDirty();
+      return api("drive/v3/files/"+DB.siswaApp.fileId+"/permissions?fields=permissions(type,role)")
+       .then(function(r){
+         var sudah=(r.permissions||[]).some(function(p){
+           return p.type==="anyone"&&(p.role==="reader"||p.role==="writer")});
+         if(sudah)return null;
+         return api("drive/v3/files/"+DB.siswaApp.fileId+"/permissions",{method:"POST",
+           headers:{"Content-Type":"application/json"},
+           body:JSON.stringify({type:"anyone",role:"reader"})});
+       })
+       .then(function(){return{hasil:hasil,berbagiOk:true}},
+             function(e){return{hasil:hasil,berbagiOk:false,berbagiErr:e}});
+    });
+  }).then(function(r){
+    siswaAppState.sibuk="";
+    if(r.berbagiOk){
+      setSiswaAppMsg("Berhasil diterbitkan ke Aplikasi Siswa. Salin link / teks WA per kelas pada tabel di atas dan kirim ke siswa/orang tua.",
+        false,laporanTerbitHtml(r.hasil.laporan));
+      toast("Terbit ke Aplikasi Siswa");
+    }else{
+      setSiswaAppMsg("File paket sudah tersimpan di Drive, tetapi pengaturan berbagi link gagal ("+r.berbagiErr.message+"), jadi link siswa mungkin belum bisa dibuka. Ketuk Terbitkan lagi untuk mencoba ulang berbaginya.",
+        true,laporanTerbitHtml(r.hasil.laporan));
+      toast("Paket tersimpan, berbagi link gagal — coba terbitkan lagi");
+    }
+    go("siswaApp");
+  }).catch(function(e){
+    siswaAppState.sibuk="";
+    setSiswaAppMsg("Gagal menerbitkan: "+e.message,true,"");
+    toast("Gagal menerbitkan ke Aplikasi Siswa");
+    go("siswaApp");
+  });
+};
+window.unduhPaketSiswa=function(){
+  if(siswaAppState.sibuk)return;
+  siswaAppState.sibuk="terbit";
+  setSiswaAppMsg("Menyiapkan file "+PAKET_SISWA_NAME+"…",false,"");
+  siapkanPayloadTerbit(mode!=="drive"||!token).then(function(hasil){
+    siswaAppState.sibuk="";
+    collectDB();markDirty();
+    saveBlob(new Blob([JSON.stringify(hasil.payload,null,2)],{type:"application/json"}),
+      PAKET_SISWA_NAME);
+    setSiswaAppMsg("File "+PAKET_SISWA_NAME+" diunduh sebagai cadangan. Untuk siswa bisa membuka link, paket tetap harus diterbitkan ke Drive dari versi web (tombol Terbitkan).",
+      false,laporanTerbitHtml(hasil.laporan));
+    go("siswaApp");
+  }).catch(function(e){
+    siswaAppState.sibuk="";
+    setSiswaAppMsg("Gagal menyiapkan file paket: "+e.message,true,"");
+    go("siswaApp");
+  });
+};
+window.salinLinkSiswa=function(kelas){
+  pastikanDB();
+  if(!DB.siswaApp.fileId){toast("Terbitkan dulu untuk mendapat link siswa");return}
+  salinTeksSiswa(linkSiswaKelas(DB.siswaApp.fileId,kelas),"Link Aplikasi Siswa kelas "+kelas);
+};
+window.salinWaSiswa=function(kelas){
+  pastikanDB();
+  if(!DB.siswaApp.fileId){toast("Terbitkan dulu untuk mendapat link siswa");return}
+  salinTeksSiswa(teksWaSiswa(DB.siswaApp.fileId,kelas),"Teks WA Aplikasi Siswa kelas "+kelas);
+};
+
+/* ---------- aksi gabungkan hasil ---------- */
+function tambahHasilKePratinjau(daftar,sumber){
+  siswaAppState.hasil=siswaAppState.hasil.concat(daftar);
+  siswaAppState.hasilErr=false;
+  siswaAppState.hasilMsg=daftar.length+" hasil dari "+sumber+" masuk pratinjau. Periksa kecocokannya, lalu ketuk Gabungkan Hasil yang Cocok.";
+  go("siswaApp");
+}
+window.pilihHasilSiswa=function(input){
+  var berkas=Array.prototype.slice.call((input&&input.files)||[]);
+  if(!berkas.length)return;
+  var semua=[],gagal=[];
+  var rantai=Promise.resolve();
+  berkas.forEach(function(file){
+    rantai=rantai.then(function(){
+      return new Promise(function(resolve){
+        var pembaca=new FileReader();
+        pembaca.onload=function(){
+          try{
+            semua=semua.concat(normalisasiDaftarHasil(
+              JSON.parse(String(pembaca.result||"")),file.name));
+          }catch(e){gagal.push(file.name+": "+e.message)}
+          resolve();
+        };
+        pembaca.onerror=function(){gagal.push(file.name+": gagal dibaca");resolve()};
+        pembaca.readAsText(file);
+      });
+    });
+  });
+  rantai.then(function(){
+    if(semua.length)tambahHasilKePratinjau(semua,berkas.length+" file");
+    if(gagal.length){
+      siswaAppState.hasilErr=true;
+      siswaAppState.hasilMsg=(semua.length?siswaAppState.hasilMsg+" ":"")
+        +"Yang gagal: "+gagal.join(" ");
+      go("siswaApp");
+    }
+    if(input)input.value="";
+  });
+};
+window.tempelKodeHasil=function(){
+  var teks=$("saKodeHasil")?$("saKodeHasil").value:"";
+  try{
+    var daftar=normalisasiDaftarHasil(decodeKodeHasil(teks),"Kode Hasil");
+    tambahHasilKePratinjau(daftar,"Kode Hasil");
+  }catch(e){
+    siswaAppState.hasilErr=true;siswaAppState.hasilMsg=e.message;go("siswaApp");
+  }
+};
+window.batalPratinjauHasil=function(){
+  siswaAppState.hasil=[];siswaAppState.hasilMsg="";siswaAppState.hasilErr=false;
+  go("siswaApp");
+};
+window.gabungHasilSiswaDariPratinjau=function(){
+  if(!siswaAppState.hasil.length)return;
+  var laporan=gabungkanHasilSiswa(siswaAppState.hasil);
+  if(typeof sinkronRataRata==="function")sinkronRataRata();
+  collectDB();markDirty();
+  siswaAppState.hasil=[];
+  var pesan="Penggabungan selesai: "+laporan.siswaCocok+" siswa cocok, "
+    +laporan.nilaiMasuk+" nilai latihan baru masuk"
+    +(laporan.nilaiDiperbarui?", "+laporan.nilaiDiperbarui+" nilai diperbarui (hasil terbaru)":"")
+    +", "+laporan.tugasMasuk+" pengumpulan tugas baru"
+    +(laporan.tugasDiperbarui?", "+laporan.tugasDiperbarui+" pengumpulan diperbarui":"")
+    +".";
+  if(laporan.nilaiDilewati||laporan.tugasDilewati)
+    pesan+=" Dilewati: "+laporan.nilaiDilewati+" latihan, "+laporan.tugasDilewati
+      +" tugas (hasil yang sama/lebih lama atau di luar akses).";
+  if(laporan.takCocok.length)
+    pesan+=" Tidak cocok dan dilewati: "+laporan.takCocok.map(function(t){
+      return t.nama+" (kelas "+t.kelas+(t.nisn?", NISN "+t.nisn:"")+"): "+t.alasan;
+    }).join("; ")+". Periksa Data Siswa, lalu gabungkan lagi hasil mereka.";
+  if(laporan.namaBeda.length)
+    pesan+=" Nama pada hasil beda dari Data Siswa (NISN yang dipakai, periksa): "
+      +laporan.namaBeda.map(function(t){
+        return "\""+t.namaHasil+"\" vs \""+t.namaData+"\" kelas "+t.kelas}).join("; ")+".";
+  if(laporan.catatan.length)pesan+=" "+laporan.catatan.join(" ");
+  pesan+=" Jangan lupa menerbitkan ulang snapshot wali di menu Akses Wali Murid agar wali melihat nilai baru.";
+  siswaAppState.hasilErr=laporan.takCocok.length>0;
+  siswaAppState.hasilMsg=pesan;
+  go("siswaApp");
+  toast("Hasil siswa digabungkan");
+};
+
+/* ---------- aksi upload gambar soal (OCR) ---------- */
+var ocrFileSoal=null,tesseractJanji=null;
+function syncOcrDariForm(){
+  if($("saOcrJudul"))siswaAppState.ocrJudul=$("saOcrJudul").value;
+  if($("saOcrKelas"))siswaAppState.ocrKelas=$("saOcrKelas").value;
+  if($("saOcrMapel"))siswaAppState.ocrMapel=$("saOcrMapel").value;
+  if($("saOcrWaktu"))siswaAppState.ocrWaktu=$("saOcrWaktu").value;
+  if($("saTeksSoal"))siswaAppState.ocrTeks=$("saTeksSoal").value;
+  siswaAppState.ocrButir.forEach(function(b,i){
+    var q=document.querySelector('[data-ocr-q="'+i+'"]');
+    if(q)b.pertanyaan=q.value;
+    for(var j=0;j<4;j++){
+      var p=document.querySelector('[data-ocr-p="'+i+"-"+j+'"]');
+      if(p)b.pilihan[j]=p.value;
+    }
+    var k=document.querySelector('[data-ocr-kunci="'+i+'"]');
+    if(k)b.kunci=k.value;
+    var bahas=document.querySelector('[data-ocr-bahas="'+i+'"]');
+    if(bahas)b.pembahasan=bahas.value;
+  });
+}
+function setOcrMsg(msg,err){
+  siswaAppState.ocrMsg=msg||"";siswaAppState.ocrErr=!!err;
+}
+window.pilihGambarSoal=function(input){
+  var file=input&&input.files&&input.files[0];
+  if(!file)return;
+  syncOcrDariForm();
+  ocrFileSoal=file;
+  if(siswaAppState.ocrImgUrl)URL.revokeObjectURL(siswaAppState.ocrImgUrl);
+  siswaAppState.ocrImgUrl=URL.createObjectURL(file);
+  setOcrMsg("Gambar dipilih: "+file.name+". Ketuk Baca Gambar Otomatis.",false);
+  go("siswaApp");
+};
+function muatTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(tesseractJanji)return tesseractJanji;
+  tesseractJanji=new Promise(function(resolve,reject){
+    var s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js";
+    s.onload=function(){
+      if(window.Tesseract)resolve(window.Tesseract);
+      else reject(new Error("Pustaka OCR termuat tetapi tidak bisa dipakai."))};
+    s.onerror=function(){
+      tesseractJanji=null;
+      reject(new Error("Gagal mengunduh pustaka OCR. Periksa koneksi internet, atau tempel teks soalnya di kolom di bawah."))};
+    document.head.appendChild(s);
+  });
+  return tesseractJanji;
+}
+window.bacaGambarSoal=function(){
+  if(siswaAppState.sibuk)return;
+  syncOcrDariForm();
+  if(!ocrFileSoal){
+    setOcrMsg("Pilih atau foto gambar soalnya dulu ya, lalu ketuk Baca Gambar Otomatis.",true);
+    go("siswaApp");return;
+  }
+  siswaAppState.sibuk="ocr";
+  setOcrMsg("Membaca gambar soal… pertama kali bisa 1–2 menit karena mengunduh bahasa Indonesia+Inggris. Jangan tutup halaman ini.",false);
+  go("siswaApp");
+  var catatanBahasa="";
+  muatTesseract().then(function(Tesseract){
+    return Tesseract.createWorker(["ind","eng"]).catch(function(){
+      catatanBahasa=" Bahasa Indonesia OCR tidak tersedia, jadi dibaca dengan bahasa Inggris saja — periksa hasilnya lebih teliti.";
+      return Tesseract.createWorker("eng");
+    }).then(function(worker){
+      return worker.recognize(ocrFileSoal).then(function(hasil){
+        return worker.terminate().then(function(){return hasil});
+      },function(e){
+        return worker.terminate().then(function(){throw e});
+      });
+    });
+  }).then(function(hasil){
+    siswaAppState.sibuk="";
+    var teks=(hasil&&hasil.data&&hasil.data.text)||"";
+    siswaAppState.ocrTeks=teks;
+    siswaAppState.ocrButir=parseTeksSoalGambar(teks);
+    if(!siswaAppState.ocrButir.length){
+      setOcrMsg("Gambar terbaca tetapi tidak ditemukan soal bernomor pilihan A–D. Coba foto lebih dekat, lurus, dan terang; atau perbaiki/tempel teks soalnya di kolom teks lalu ketuk Pecah Teks Jadi Soal."+catatanBahasa,true);
+    }else{
+      var belum=siswaAppState.ocrButir.filter(function(b){return !butirOcrLengkap(b)}).length;
+      setOcrMsg("OCR selesai: "+siswaAppState.ocrButir.length+" soal terbaca"
+        +(belum?", "+belum+" belum lengkap (bertanda kuning)":"")
+        +". Periksa pertanyaan, pilihan, dan kunci tiap soal sebelum disimpan — OCR bisa salah membaca huruf/angka."+catatanBahasa,false);
+    }
+    go("siswaApp");
+  }).catch(function(e){
+    siswaAppState.sibuk="";
+    setOcrMsg("OCR gagal: "+e.message+" Anda tetap bisa menempel teks soal di kolom di bawah lalu ketuk Pecah Teks Jadi Soal.",true);
+    go("siswaApp");
+  });
+};
+window.pecahTeksSoalOcr=function(){
+  syncOcrDariForm();
+  if(!String(siswaAppState.ocrTeks||"").trim()){
+    setOcrMsg("Kolom teks soal masih kosong. Tempel teks soal bernomor dengan pilihan a–d, atau pakai contoh teks untuk menguji.",true);
+    go("siswaApp");return;
+  }
+  siswaAppState.ocrButir=parseTeksSoalGambar(siswaAppState.ocrTeks);
+  if(!siswaAppState.ocrButir.length){
+    setOcrMsg("Tidak ditemukan soal pada teks itu. Format yang dikenali: soal bernomor (1. …), pilihan a. b. c. d. (sebaris atau beda baris), dan baris Kunci: B.",true);
+  }else{
+    var belum=siswaAppState.ocrButir.filter(function(b){return !butirOcrLengkap(b)}).length;
+    setOcrMsg("Teks dipecah menjadi "+siswaAppState.ocrButir.length+" soal"
+      +(belum?", "+belum+" belum lengkap (bertanda kuning)":"")
+      +". Periksa dan lengkapi sebelum disimpan.",false);
+  }
+  go("siswaApp");
+};
+window.contohTeksSoalOcr=function(){
+  syncOcrDariForm();
+  siswaAppState.ocrTeks=CONTOH_TEKS_SOAL_OCR;
+  siswaAppState.ocrButir=parseTeksSoalGambar(CONTOH_TEKS_SOAL_OCR);
+  if(!siswaAppState.ocrJudul)siswaAppState.ocrJudul="Latihan Contoh (uji pembaca soal)";
+  setOcrMsg("Ini contoh teks soal untuk menguji pembaca soal, bukan soal sungguhan. Soal nomor 3 sengaja tanpa kunci agar terlihat tanda kuningnya. Ganti dengan soal Anda sendiri sebelum menyimpan/menerbitkan.",false);
+  go("siswaApp");
+};
+window.tambahButirOcr=function(){
+  syncOcrDariForm();
+  siswaAppState.ocrButir.push({pertanyaan:"",pilihan:["","","",""],kunci:"",pembahasan:"",skor:10});
+  go("siswaApp");
+};
+window.hapusButirOcr=function(i){
+  syncOcrDariForm();
+  siswaAppState.ocrButir.splice(i,1);
+  go("siswaApp");
+};
+window.simpanPaketOcr=function(){
+  syncOcrDariForm();
+  var judul=String(siswaAppState.ocrJudul||"").trim();
+  var kelas=siswaAppState.ocrKelas||kelasDiampuSiswa()[0]||"";
+  var mapel=state.role==="Guru Mapel"?state.mapel:(siswaAppState.ocrMapel||"Matematika");
+  if(!judul){setOcrMsg("Isi judul paket latihannya dulu ya.",true);go("siswaApp");return}
+  if(kelasDiampuSiswa().indexOf(kelas)<0){
+    setOcrMsg("Kelas "+kelas+" di luar kelas yang Anda ampu.",true);go("siswaApp");return}
+  var butir=siswaAppState.ocrButir.filter(function(b){
+    return String(b.pertanyaan||"").trim()||
+      (b.pilihan||[]).some(function(p){return String(p||"").trim()})});
+  if(!butir.length){
+    setOcrMsg("Belum ada soal yang bisa disimpan. Baca gambar atau pecah teks soalnya dulu.",true);
+    go("siswaApp");return}
+  var belum=butir.filter(function(b){return !butirOcrLengkap(b)}).length;
+  if(belum&&!confirm(belum+" soal belum lengkap (pertanyaan/pilihan/kunci). Soal yang belum lengkap tidak akan ikut terbit ke Aplikasi Siswa. Tetap simpan paket ini?"))return;
+  var paket={id:(typeof soalId==="function"?soalId():"soal-"+Date.now()+"-"+Math.floor(Math.random()*99999)),
+    contoh:false,judul:judul,jenis:"Latihan",kelas:kelas,mapel:mapel,
+    semester:"Ganjil",tanggal:"",waktu:String(siswaAppState.ocrWaktu||"35 menit"),
+    petunjuk:"Berdoalah sebelum mengerjakan. Kerjakan soal yang mudah terlebih dahulu. Periksa kembali jawabanmu sebelum dikumpulkan.",
+    tp:[],dibuatOleh:me?me.email:"",diubahPada:nowISO(),
+    butir:butir.map(function(b){
+      return{id:(typeof soalId==="function"?soalId():"soal-"+Date.now()+"-"+Math.floor(Math.random()*99999)),
+        tipe:"Pilihan Ganda",pertanyaan:String(b.pertanyaan||"").trim(),
+        pilihan:[0,1,2,3].map(function(j){return String((b.pilihan||[])[j]||"").trim()}),
+        kunci:String(b.kunci||"").toUpperCase(),skor:10,tp:"",
+        pembahasan:String(b.pembahasan||"").trim()};
+    })};
+  paketSoal.unshift(paket);
+  collectDB();markDirty();
+  siswaAppState.ocrButir=[];siswaAppState.ocrTeks="";siswaAppState.ocrJudul="";
+  ocrFileSoal=null;
+  if(siswaAppState.ocrImgUrl){URL.revokeObjectURL(siswaAppState.ocrImgUrl);siswaAppState.ocrImgUrl=""}
+  setOcrMsg("",false);
+  setSiswaAppMsg("Paket latihan \""+judul+"\" ("+butir.length+" soal, kelas "+kelas+", "+mapel+") tersimpan di bank soal. Ketuk Terbitkan ke Aplikasi Siswa di kartu ini agar muncul di Aplikasi Siswa kelas "+kelas+".",false,"");
+  go("siswaApp");
+  toast("Paket latihan tersimpan — terbitkan agar muncul di Aplikasi Siswa");
+};
+window.__siswaAppTest={hashSiswa:hashSiswa,teksHashSiswa:teksHashSiswa,
+  bangunPayloadSiswa:bangunPayloadSiswa,parseTeksSoalGambar:parseTeksSoalGambar,
+  gabungkanHasilSiswa:gabungkanHasilSiswa,buatPratinjauHasil:buatPratinjauHasil,
+  decodeKodeHasil:decodeKodeHasil,butirPGLengkap:butirPGLengkap,
+  idTugasSiswa:idTugasSiswa,linkSiswaKelas:linkSiswaKelas,
+  pastikanSiswaAppDB:pastikanSiswaAppDB,emptyDB:emptyDB,
+  applyDB:applyDB,collectDB:collectDB};
 window.__waliTest={migrasiNilaiLama:migrasiNilaiLama,snapshotAnak:snapshotAnak,
   validasiSnapshot:validasiSnapshot,prosesImportPertemuan:prosesImportPertemuan,
   pertemuanBerikut:pertemuanBerikut,simpanPertemuan:simpanPertemuan,pastikanDB:pastikanDB,
