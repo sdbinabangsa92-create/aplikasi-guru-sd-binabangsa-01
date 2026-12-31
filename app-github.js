@@ -17,7 +17,7 @@ function $(id){return document.getElementById(id)}
 function nowISO(){return new Date().toISOString()}
 function fmtTime(iso){if(!iso)return"belum pernah";try{return new Date(iso).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}catch(e){return iso}}
 function setStatus(t){var e=$("syncStatus");if(e)e.textContent=t;var e2=$("driveStatusText");if(e2)e2.textContent=t}
-function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],mapelTambahan:[],siswaApp:{fileId:"",garamKelas:{}},tugasPengumpulan:[],contoh:false,dataBersih:2}}
+function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],mapelTambahan:[],siswaApp:{fileId:"",garamKelas:{},paketTerbit:null},tugasPengumpulan:[],contoh:false,dataBersih:2}}
 function sampleDB(){return emptyDB()}
 
 /* ---------- pembersihan data contoh bawaan (sekali, ditandai dataBersih) ----------
@@ -245,6 +245,22 @@ window.submitRole=function(){
   if(mode==="drive"){saveAll(true).then(done).catch(done)}else{saveLocal();done()}
 };
 
+
+/* File bersama sekolah (SHARED_FILE_ID) adalah satu-satunya file data
+   yang dibaca endpoint Aplikasi Siswa. File bernama sama di Drive guru
+   TIDAK boleh mengalahkannya: itu penyebab paket terbit tidak pernah
+   sampai ke siswa (data guru tersimpan di salinan pribadi, endpoint
+   membaca file sekolah yang masih kosong). */
+function dbKosongInti(d){
+  if(!d||typeof d!=="object")return true;
+  return !((d.siswa||[]).length||(d.paketSoal||[]).length||(d.tugas||[]).length
+    ||(d.jurnal||[]).length||(d.catatan||[]).length||(d.nilaiPertemuan||[]).length);
+}
+function dbAdaInti(d){return !dbKosongInti(d)}
+function muatDbDariFile(id){
+  return Promise.all([downloadJson(id),fileMeta(id)]).then(function(r){
+    return{data:Object.assign(emptyDB(),r[0]),modifiedTime:r[1].modifiedTime};});
+}
 /* ---------- login Google ---------- */
 function startGoogle(){
   if(!CONFIGURED){toast("GOOGLE_CLIENT_ID belum diisi di config.js");return}
@@ -260,27 +276,44 @@ function startGoogle(){
        .then(function(info){
          me={email:info.email,name:info.name||"",picture:info.picture||""};mode="drive";
          if(waliMode){tampilkanFormWali();return null}
-         return findFile(DATA_NAME,"application/json");
-       })
-       .then(function(f){
-         if(waliMode)return;
-         if(!f&&CFG.SHARED_FILE_ID){
-           /* akses otomatis tanpa persetujuan: file bersama sekolah dibuka
-              lewat link (siapa saja yang punya link bisa mengubah), ID-nya
-              terpasang di config, guru langsung terhubung begitu login */
-           driveFileId=CFG.SHARED_FILE_ID;
-           return Promise.all([downloadJson(driveFileId),fileMeta(driveFileId)])
-             .then(function(r){DB=Object.assign(emptyDB(),r[0]);lastModified=r[1].modifiedTime;applyDB();afterLogin()})
-             .catch(function(){driveFileId=null;DB=sampleDB();applyDB();
+         if(CFG.SHARED_FILE_ID){
+           /* UTAMAKAN file bersama sekolah. Salinan bernama sama di Drive
+              guru hanya dipakai bila file sekolah masih kosong sedangkan
+              salinan guru berisi data (migrasi: penerbitan/simpan berikut
+              menulis ke file sekolah, data guru tidak hilang). */
+           return muatDbDariFile(CFG.SHARED_FILE_ID).then(function(bersama){
+             return findFile(DATA_NAME,"application/json").then(function(f){
+               if(f&&f.id!==CFG.SHARED_FILE_ID&&dbKosongInti(bersama.data)){
+                 return muatDbDariFile(f.id).then(function(lain){
+                   if(dbAdaInti(lain.data)){
+                     driveFileId=f.id;lastModified=lain.modifiedTime;DB=lain.data;
+                   }else{
+                     driveFileId=CFG.SHARED_FILE_ID;lastModified=bersama.modifiedTime;DB=bersama.data;
+                   }
+                   applyDB();afterLogin();
+                 },function(){
+                   driveFileId=CFG.SHARED_FILE_ID;lastModified=bersama.modifiedTime;DB=bersama.data;
+                   applyDB();afterLogin();});
+               }
+               driveFileId=CFG.SHARED_FILE_ID;lastModified=bersama.modifiedTime;DB=bersama.data;
+               applyDB();afterLogin();
+             });
+           }).catch(function(){
+             return findFile(DATA_NAME,"application/json").then(function(f){
+               if(f){driveFileId=f.id;lastModified=f.modifiedTime;
+                 return downloadJson(f.id).then(function(data){DB=Object.assign(emptyDB(),data);applyDB();afterLogin()})}
+               driveFileId=null;DB=sampleDB();applyDB();
                $("googleBox").style.display="none";$("noFileBox").style.display="block";
-               $("noFileEmail").textContent=me.email;siapkanFormPermintaan();});
+               $("noFileEmail").textContent=me.email;siapkanFormPermintaan();
+             });});
          }
-         if(f){driveFileId=f.id;lastModified=f.modifiedTime;
-           return downloadJson(f.id).then(function(data){DB=Object.assign(emptyDB(),data);applyDB();afterLogin()})}
-         /* file bersama belum terlihat: bisa jadi Kepala Sekolah pertama, atau belum dibagikan */
-         DB=sampleDB();applyDB();
-         $("googleBox").style.display="none";$("noFileBox").style.display="block";
-         $("noFileEmail").textContent=me.email;siapkanFormPermintaan();
+         return findFile(DATA_NAME,"application/json").then(function(f){
+           if(f){driveFileId=f.id;lastModified=f.modifiedTime;
+             return downloadJson(f.id).then(function(data){DB=Object.assign(emptyDB(),data);applyDB();afterLogin()})}
+           DB=sampleDB();applyDB();
+           $("googleBox").style.display="none";$("noFileBox").style.display="block";
+           $("noFileEmail").textContent=me.email;siapkanFormPermintaan();
+         });
        })
        .catch(function(e){toast("Gagal memuat data Drive: "+e.message);setStatus("Gagal memuat Drive — coba mode lokal")});
     }});
@@ -1562,10 +1595,11 @@ var siswaAppState={msg:"",err:false,laporan:"",hasil:[],hasilMsg:"",hasilErr:fal
 
 function pastikanSiswaAppDB(){
   if(!DB)return DB;
-  if(!DB.siswaApp||typeof DB.siswaApp!=="object"||Array.isArray(DB.siswaApp))DB.siswaApp={fileId:"",garamKelas:{}};
+  if(!DB.siswaApp||typeof DB.siswaApp!=="object"||Array.isArray(DB.siswaApp))DB.siswaApp={fileId:"",garamKelas:{},paketTerbit:null};
   if(typeof DB.siswaApp.fileId!=="string")DB.siswaApp.fileId=DB.siswaApp.fileId?String(DB.siswaApp.fileId):"";
   if(!DB.siswaApp.garamKelas||typeof DB.siswaApp.garamKelas!=="object"||Array.isArray(DB.siswaApp.garamKelas))DB.siswaApp.garamKelas={};
   /* keputusan Hairul: tidak ada kode kelas siswa */
+  if(!DB.siswaApp.paketTerbit||typeof DB.siswaApp.paketTerbit!=="object"||Array.isArray(DB.siswaApp.paketTerbit))DB.siswaApp.paketTerbit=null;
   if("kelasKode" in DB.siswaApp)delete DB.siswaApp.kelasKode;
   if(!Array.isArray(DB.tugasPengumpulan))DB.tugasPengumpulan=[];
   return DB;
@@ -2030,7 +2064,7 @@ function kartuTerbitSiswa(){
      +"<td>"+r.tugas+" tugas</td>"
      +"<td><button class='btn ghost' style='font-size:1rem;padding:12px 18px' onclick=\"salinWaSiswa('"+kelas+"')\">💬 Salin Teks WA Kelas "+esc(kelas)+"</button></td></tr>";
   }).join("");
-  return '<div class="card"><h3>1. Terbitkan ke Aplikasi Siswa <span class="mut" style="font-size:.8rem">(versi terbit v24 — berhasil hanya sesudah terbukti di Aplikasi Siswa)</span></h3>'
+  return '<div class="card"><h3>1. Terbitkan ke Aplikasi Siswa <span class="mut" style="font-size:.8rem">(versi terbit v26 — berhasil hanya sesudah terbukti di Aplikasi Siswa)</span></h3>'
    +'<p class="mut"><b>Satu alamat tetap untuk semua siswa:</b> <b>'+SISWA_URL+'</b>. Sesudah menerbitkan, ketuk <b>Salin Teks WA</b> pada kelas tujuan lalu kirim ke WhatsApp siswa/orang tua. Siswa membuka alamat tetap itu dan masuk dengan nama, kelas, dan NISN — <b>tidak ada link khusus per kelas dan siswa tidak menempel link apa pun</b>. Setiap guru menerbitkan ulang, alamat yang sama langsung memuat soal/tugas terbaru.</p>' 
    +'<p class="mut">Siswa masuk ke Aplikasi Siswa dengan <b>nama lengkap + kelas + NISN</b> seperti di Data Siswa — tidak ada kode kelas dan tidak ada login guru di sana. '
    +'Tombol di bawah menerbitkan paket pilihan ganda lengkap dan tugas kelas yang Anda ampu'
@@ -2256,7 +2290,7 @@ function laporanTerbitHtml(laporan){
   }).join("<br>");
   return baris;
 }
-var VERSI_TERBIT="v24";
+var VERSI_TERBIT="v26";
 function periksaEndpointTerbit(payload){
   /* Pesan Berhasil hanya boleh tampil sesudah endpoint tetap benar-benar
      mengembalikan paket yang baru diterbitkan ini (diterbitkanPada sama).
@@ -2276,6 +2310,32 @@ function periksaEndpointTerbit(payload){
      });
   }
   return coba();
+}
+
+/* Catat paket terbit ke FILE BERSAMA SEKOLAH yang dibaca endpoint,
+   bukan hanya ke file yang kebetulan sedang dibuka guru. Bila file
+   sekolah masih kosong sedangkan data guru berisi, seluruh data guru
+   dimigrasikan ke file sekolah dan sesi ini beralih ke file sekolah.
+   Paket juga disimpan di siswaApp.paketTerbit sebagai jalur cadangan
+   endpoint bila file paket guru tidak bisa dibuka Apps Script. */
+function catatPaketKeSekolah(payload){
+  DB.siswaApp.paketTerbit=payload;
+  collectDB();
+  if(!CFG.SHARED_FILE_ID||driveFileId===CFG.SHARED_FILE_ID)return saveAll(true);
+  return downloadJson(CFG.SHARED_FILE_ID).then(function(mentah){
+    var bersama=Object.assign(emptyDB(),mentah||{});
+    if(dbKosongInti(bersama)){
+      return updateJsonFile(CFG.SHARED_FILE_ID,DB).then(function(res){
+        driveFileId=CFG.SHARED_FILE_ID;lastModified=res.modifiedTime||nowISO();
+        return saveAll(true);});
+    }
+    if(!bersama.siswaApp||typeof bersama.siswaApp!=="object")bersama.siswaApp={fileId:"",garamKelas:{},paketTerbit:null};
+    bersama.siswaApp.fileId=DB.siswaApp.fileId;
+    bersama.siswaApp.paketTerbit=payload;
+    bersama.siswaApp.garamKelas=Object.assign({},bersama.siswaApp.garamKelas||{},DB.siswaApp.garamKelas||{});
+    bersama.updatedAt=nowISO();bersama.updatedBy=me?me.email:"";
+    return updateJsonFile(CFG.SHARED_FILE_ID,bersama).then(function(){return saveAll(true)});
+  });
 }
 window.terbitkanSiswaApp=function(){
   if(siswaAppState.sibuk)return;
@@ -2307,7 +2367,7 @@ window.terbitkanSiswaApp=function(){
             var ada=(r.permissions||[]).some(function(x){return x.type==="anyone"&&x.role==="reader"});
             if(!ada)throw new Error("izin anyone-reader belum terpasang pada file paket");
           });})
-       .then(function(){setSiswaAppMsg("Paket tersimpan, mencatat ke data bersama…",false,"");return saveAll(true)})
+       .then(function(){setSiswaAppMsg("Paket tersimpan, mencatat ke data bersama sekolah…",false,"");return catatPaketKeSekolah(hasil.payload)})
        .then(function(){setSiswaAppMsg("Tercatat. Memeriksa Aplikasi Siswa benar-benar menerima paket ini… (bisa sampai sekitar 1 menit)",false,"");
          return periksaEndpointTerbit(hasil.payload)})
        .then(function(terbukti){return{hasil:hasil,berbagiOk:true,terbukti:terbukti}},
