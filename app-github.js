@@ -10,6 +10,7 @@ var DATA_NAME=CFG.DRIVE_DATA_FILE||"data-sekolah.json";
 var LS_KEY="guru-bina-bangsa-01-db-v1", LS_USER="guru-bina-bangsa-01-user-v1";
 var token=null, me=null, DB=null, driveFileId=null, driveFolderId=null, backupFileId=null;
 var lastModified=null, lastSavedAt=null, mode="local", saving=false, saveTimer=null, dirty=false;
+var savePromise=null, saveGen=0; /* antrean simpan: simpan baru tidak boleh hilang saat simpan lain berjalan */
 var SAMPLE={siswa:siswa,jurnal:jurnal,catatan:catatan,agenda:agenda,tugas:tugas,inventaris:inventaris,pengumuman:pengumuman,paketSoal:paketSoal,cepat:cepat.slice()};
 
 function $(id){return document.getElementById(id)}
@@ -137,15 +138,18 @@ function fileMeta(id){return api("drive/v3/files/"+id+"?fields=id,name,modifiedT
 /* ---------- simpan / muat ---------- */
 function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(collectDB()))}catch(e){}}
 function loadLocal(){try{var raw=localStorage.getItem(LS_KEY);return raw?JSON.parse(raw):null}catch(e){return null}}
-function markDirty(){dirty=true;setStatus(mode==="drive"?"Perubahan belum tersimpan ke Drive…":"Mode lokal — tersimpan di perangkat ini");
+function markDirty(){dirty=true;saveGen++;setStatus(mode==="drive"?"Perubahan belum tersimpan ke Drive…":"Mode lokal — tersimpan di perangkat ini");
   clearTimeout(saveTimer);saveTimer=setTimeout(function(){saveAll(false)},2500)}
 function saveAll(manual){
   if(!DB||!me||state.role==="Wali Murid")return Promise.resolve();
   collectDB();
   if(mode!=="drive"){saveLocal();dirty=false;lastSavedAt=nowISO();setStatus("Mode lokal — tersimpan di perangkat ini "+fmtTime(lastSavedAt));return Promise.resolve()}
-  if(saving)return Promise.resolve();saving=true;setStatus("Menyimpan ke Google Drive…");
+  if(savePromise){ /* JANGAN diam-diam berhasil: antrekan simpan sungguhan sesudah simpan berjalan selesai,
+       supaya perubahan sesudah snapshot simpan berjalan (mis. siswaApp.fileId saat menerbitkan) tetap tertulis. */
+    return savePromise.then(function(){return saveAll(manual)},function(){return saveAll(manual)});}
+  saving=true;setStatus("Menyimpan ke Google Drive…");var genSaatSimpan=saveGen;
   var pre=driveFileId?fileMeta(driveFileId):Promise.resolve(null);
-  return pre.then(function(meta){
+  savePromise=pre.then(function(meta){
     if(meta&&lastModified&&meta.modifiedTime>lastModified&&!manual){
       saving=false;
       if(confirm("Data di Drive sudah diubah pengguna lain pada "+fmtTime(meta.modifiedTime)+".\n\nOK = muat ulang data terbaru (perubahan Anda yang belum tersimpan akan hilang)\nBatal = timpa dengan data Anda")){
@@ -156,13 +160,19 @@ function saveAll(manual){
     var op=driveFileId?updateJsonFile(driveFileId,DB)
       :ensureFolder().then(function(fid){return createJsonFile(DATA_NAME,DB,[fid])});
     return op.then(function(res){
-      driveFileId=res.id||driveFileId;lastModified=res.modifiedTime||nowISO();lastSavedAt=nowISO();dirty=false;saving=false;
+      driveFileId=res.id||driveFileId;lastModified=res.modifiedTime||nowISO();lastSavedAt=nowISO();
+      if(saveGen===genSaatSimpan)dirty=false; /* perubahan sesudah snapshot tetap kotor sampai simpan berikutnya */
+      saving=false;
       setStatus("Tersimpan di Google Drive • "+fmtTime(lastSavedAt));
       if(manual)toast("Data tersimpan ke Google Drive");
       return backupPribadi();
     });
   }).catch(function(err){saving=false;setStatus("Gagal simpan ke Drive — cadangan lokal disimpan");
     saveLocal();toast("Gagal menyimpan ke Drive: "+err.message);throw err});
+  var janjiIni=savePromise;
+  janjiIni.then(function(){if(savePromise===janjiIni)savePromise=null},
+                function(){if(savePromise===janjiIni)savePromise=null});
+  return savePromise;
 }
 function backupPribadi(){
   if(mode!=="drive"||!token)return Promise.resolve();
@@ -2020,7 +2030,7 @@ function kartuTerbitSiswa(){
      +"<td>"+r.tugas+" tugas</td>"
      +"<td><button class='btn ghost' style='font-size:1rem;padding:12px 18px' onclick=\"salinWaSiswa('"+kelas+"')\">💬 Salin Teks WA Kelas "+esc(kelas)+"</button></td></tr>";
   }).join("");
-  return '<div class="card"><h3>1. Terbitkan ke Aplikasi Siswa</h3>'
+  return '<div class="card"><h3>1. Terbitkan ke Aplikasi Siswa <span class="mut" style="font-size:.8rem">(versi terbit v24 — berhasil hanya sesudah terbukti di Aplikasi Siswa)</span></h3>'
    +'<p class="mut"><b>Satu alamat tetap untuk semua siswa:</b> <b>'+SISWA_URL+'</b>. Sesudah menerbitkan, ketuk <b>Salin Teks WA</b> pada kelas tujuan lalu kirim ke WhatsApp siswa/orang tua. Siswa membuka alamat tetap itu dan masuk dengan nama, kelas, dan NISN — <b>tidak ada link khusus per kelas dan siswa tidak menempel link apa pun</b>. Setiap guru menerbitkan ulang, alamat yang sama langsung memuat soal/tugas terbaru.</p>' 
    +'<p class="mut">Siswa masuk ke Aplikasi Siswa dengan <b>nama lengkap + kelas + NISN</b> seperti di Data Siswa — tidak ada kode kelas dan tidak ada login guru di sana. '
    +'Tombol di bawah menerbitkan paket pilihan ganda lengkap dan tugas kelas yang Anda ampu'
@@ -2246,6 +2256,27 @@ function laporanTerbitHtml(laporan){
   }).join("<br>");
   return baris;
 }
+var VERSI_TERBIT="v24";
+function periksaEndpointTerbit(payload){
+  /* Pesan Berhasil hanya boleh tampil sesudah endpoint tetap benar-benar
+     mengembalikan paket yang baru diterbitkan ini (diterbitkanPada sama).
+     Dicoba berkala sampai ~75 detik karena Drive/Apps Script bisa lambat. */
+  var batas=Date.now()+75000,percobaan=0;
+  function coba(){
+    percobaan++;
+    return fetch(PAKET_ENDPOINT+"?segar=1&cek="+Date.now(),{cache:"no-store"})
+     .then(function(r){return r.json()})
+     .then(function(isi){
+       if(isi&&isi.app===SISWA_APP_ID&&isi.diterbitkanPada===payload.diterbitkanPada)return true;
+       if(Date.now()<batas)return new Promise(function(res){setTimeout(res,5000)}).then(coba);
+       return false;
+     }).catch(function(){
+       if(Date.now()<batas)return new Promise(function(res){setTimeout(res,5000)}).then(coba);
+       return false;
+     });
+  }
+  return coba();
+}
 window.terbitkanSiswaApp=function(){
   if(siswaAppState.sibuk)return;
   if(mode!=="drive"||!token){
@@ -2270,16 +2301,28 @@ window.terbitkanSiswaApp=function(){
            headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})};
       return bagi({type:"anyone",role:"reader"})
        .then(function(){return bagi({type:"user",role:"reader",emailAddress:CFG.SCHOOL_EMAIL})})
-       .then(function(){return saveAll(true)})
-       .then(function(){return{hasil:hasil,berbagiOk:true}},
+       .then(function(){ /* buktikan izin anyone-reader benar terpasang, bukan gagal diam-diam */
+         return api("drive/v3/files/"+DB.siswaApp.fileId+"/permissions?fields=permissions(type,role,emailAddress)")
+          .then(function(r){
+            var ada=(r.permissions||[]).some(function(x){return x.type==="anyone"&&x.role==="reader"});
+            if(!ada)throw new Error("izin anyone-reader belum terpasang pada file paket");
+          });})
+       .then(function(){setSiswaAppMsg("Paket tersimpan, mencatat ke data bersama…",false,"");return saveAll(true)})
+       .then(function(){setSiswaAppMsg("Tercatat. Memeriksa Aplikasi Siswa benar-benar menerima paket ini… (bisa sampai sekitar 1 menit)",false,"");
+         return periksaEndpointTerbit(hasil.payload)})
+       .then(function(terbukti){return{hasil:hasil,berbagiOk:true,terbukti:terbukti}},
              function(e){return{hasil:hasil,berbagiOk:false,berbagiErr:e}});
     });
   }).then(function(r){
     siswaAppState.sibuk="";
-    if(r.berbagiOk){
-      setSiswaAppMsg("Berhasil diterbitkan ke Aplikasi Siswa. Siswa membuka alamat tetap "+SISWA_URL+" lalu masuk dengan nama, kelas, dan NISN. Ketuk Salin Teks WA pada kelas tujuan di tabel di atas untuk membagikannya ke WhatsApp siswa/orang tua.",
+    if(r.berbagiOk&&r.terbukti){
+      setSiswaAppMsg("Berhasil diterbitkan dan sudah terbukti muncul di Aplikasi Siswa ("+VERSI_TERBIT+", "+fmtTime(r.hasil.payload.diterbitkanPada)+"). Siswa membuka alamat tetap "+SISWA_URL+" lalu masuk dengan nama, kelas, dan NISN. Ketuk Salin Teks WA pada kelas tujuan di tabel di atas untuk membagikannya ke WhatsApp siswa/orang tua.",
         false,laporanTerbitHtml(r.hasil.laporan));
       toast("Terbit ke Aplikasi Siswa");
+    }else if(r.berbagiOk){
+      setSiswaAppMsg("Paket sudah tersimpan dan tercatat, tetapi Aplikasi Siswa BELUM terbukti menerimanya sesudah diperiksa sekitar 1 menit, jadi belum saya nyatakan berhasil. Tunggu sebentar lalu ketuk Terbitkan ke Aplikasi Siswa sekali lagi; soal/tugas tidak perlu dibuat ulang. ("+VERSI_TERBIT+")",
+        true,laporanTerbitHtml(r.hasil.laporan));
+      toast("Belum terbukti muncul di Aplikasi Siswa — coba terbitkan lagi");
     }else{
       setSiswaAppMsg("File paket sudah tersimpan di Drive, tetapi pengaturan berbaginya gagal ("+r.berbagiErr.message+"), jadi Aplikasi Siswa mungkin belum bisa memuatnya. Ketuk Terbitkan lagi untuk mencoba ulang.",
         true,laporanTerbitHtml(r.hasil.laporan));
