@@ -1,9 +1,9 @@
 /* Service worker: hanya menyimpan aset statis aplikasi.
    Data sekolah TIDAK disimpan di cache ini (data ada di Google Drive/localStorage). */
-var CACHE = "guru-bina-bangsa-01-v20";
+var CACHE = "guru-bina-bangsa-01-v19";
 var ASSETS = [
   "./", "./index.html", "./config.js", "./app-github.js", "./offline.html",
-  "./manifest.webmanifest", "./sekolah.html", ];
+  "./manifest.webmanifest", "./sekolah.html", "./siswa.html", ];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })
     .then(function () { return self.skipWaiting(); }));
