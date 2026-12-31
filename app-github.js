@@ -211,6 +211,8 @@ function enterApp(){
   if(typeof migrasiNilaiLama==="function"){migrasiNilaiLama();sinkronRataRata()}
   $("login").style.display="none";$("app").style.display="block";
   refreshMeFromDB();buildNav();go("dashboard");
+  if(mode==="drive"&&state.role!=="Wali Murid")
+    setTimeout(function(){if(window.ambilHasilOtomatis)ambilHasilOtomatis(false)},800);
   setStatus(mode==="drive"?("Terhubung ke Google Drive • data bersama "+DATA_NAME):"Mode lokal — data hanya di perangkat ini");
   if(mode!=="drive")toast("Mode lokal: data hanya tersimpan di perangkat ini");
 }
@@ -1748,7 +1750,7 @@ function teksWaSiswa(kelas){
    +"Latihan soal dan tugas kelas "+kelas+" sekarang bisa dikerjakan di Aplikasi Siswa SD Bina Bangsa 01:\n"
    +SISWA_URL+"\n\n"
    +"Cara masuk: buka alamat di atas, lalu isi nama lengkap, kelas "+kelas+", dan NISN anak seperti yang tercatat di data sekolah. Tidak ada link khusus per kelas, tidak ada kode kelas, dan anak tidak perlu menempel link apa pun. Bila lupa NISN, tanyakan kepada guru kelas.\n\n"
-   +"Setelah selesai mengerjakan, kirim Kode Hasil / file hasil kepada guru sesuai arahan guru agar nilai dan tugas tercatat. Terima kasih.";
+   +"Setelah selesai mengerjakan, anak mengetuk tombol Kirim Hasil ke Guru di Aplikasi Siswa. Hasil terkirim otomatis dan nilai terisi di Aplikasi Guru, tidak perlu mengirim file. Terima kasih.";
 }
 function salinTeksSiswa(teks,label){
   if(navigator.clipboard&&navigator.clipboard.writeText)
@@ -2090,6 +2092,77 @@ function kartuTerbitSiswa(){
      :'<div id="saTerbitMsg" class="result"></div>')
    +'</div>';
 }
+/* ---------- hasil siswa otomatis dari endpoint sekolah ----------
+   Siswa mengetuk Kirim Hasil ke Guru; endpoint memeriksa identitas
+   terhadap paket terbit, menghitung ulang nilai, dan menyimpan
+   antrean privat di Drive sekolah. Di sini guru mengambil antrean
+   itu dengan token Google-nya (diverifikasi server), menggabungkan
+   yang cocok ke Nilai & Analisis + Pengumpulan Tugas, menyimpan,
+   lalu menandai antrean yang sudah masuk agar tidak dobel. */
+var antreanHasilState={sibuk:false,terakhir:0,msg:"",err:false};
+function postEndpointHasil(payload){
+  return fetch(PAKET_ENDPOINT,{method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(payload)}).then(function(r){return r.json()});
+}
+window.ambilHasilOtomatis=function(manual){
+  if(mode!=="drive"||!token||!me||state.role==="Wali Murid"){
+    if(manual)toast("Hasil otomatis hanya bisa diambil dari versi web yang masuk dengan Google");
+    return Promise.resolve(false);
+  }
+  if(antreanHasilState.sibuk)return Promise.resolve(false);
+  var kini=Date.now();
+  if(!manual&&kini-antreanHasilState.terakhir<60000)return Promise.resolve(false);
+  antreanHasilState.sibuk=true;antreanHasilState.terakhir=kini;
+  if(state.view==="siswaApp")go("siswaApp");
+  return postEndpointHasil({aksi:"ambilHasil",tokenGoogle:token})
+   .then(function(data){
+     if(!data||!data.ok)
+       throw new Error((data&&data.pesan)||"Antrean hasil tidak bisa diambil.");
+     var antrean=Array.isArray(data.antrean)?data.antrean:[];
+     if(!antrean.length){
+       antreanHasilState.msg="Belum ada hasil siswa baru yang terkirim otomatis.";
+       antreanHasilState.err=false;return false;
+     }
+     var pratinjau=buatPratinjauHasil(antrean);
+     var cocok=pratinjau.filter(function(x){return x.siswa});
+     var idsCocok=cocok.map(function(x){return x.hasil.id}).filter(Boolean);
+     var laporan=gabungkanHasilSiswa(antrean);
+     if(typeof sinkronRataRata==="function")sinkronRataRata();
+     collectDB();
+     var selesai=function(){
+       antreanHasilState.msg="✅ Hasil otomatis masuk: "+laporan.siswaCocok
+         +" siswa cocok, "+laporan.nilaiMasuk+" nilai baru, "
+         +laporan.nilaiDiperbarui+" nilai diperbarui, "
+         +laporan.tugasMasuk+" tugas masuk, "+laporan.tugasDiperbarui
+         +" tugas diperbarui."
+         +(laporan.takCocok.length?" "+laporan.takCocok.length
+           +" hasil tidak cocok dengan Data Siswa/kelas Anda dan tetap di antrean.":"")
+         +" Nilai sudah terisi di Nilai & Analisis. Untuk wali, terbitkan ulang snapshot di menu Akses Wali Murid.";
+       antreanHasilState.err=false;
+       toast("Hasil siswa otomatis masuk: "+laporan.nilaiMasuk+" nilai baru");
+       if(state.view==="siswaApp"||state.view==="nilai")go(state.view);
+       return true;
+     };
+     if(!idsCocok.length)return selesai();
+     return saveAll(true).then(function(){
+       return postEndpointHasil({aksi:"tandaiHasil",tokenGoogle:token,ids:idsCocok});
+     }).then(selesai);
+   })
+   .catch(function(e){
+     antreanHasilState.msg="Hasil otomatis belum bisa diambil: "+e.message
+       +" Hasil siswa tetap aman di antrean sekolah; coba lagi nanti.";
+     antreanHasilState.err=true;
+     if(manual)toast(antreanHasilState.msg);
+     if(state.view==="siswaApp")go("siswaApp");
+     return false;
+   })
+   .then(function(hasil){
+     antreanHasilState.sibuk=false;
+     if(state.view==="siswaApp")go("siswaApp");
+     return hasil;
+   });
+};
 function kartuGabungHasil(){
   pastikanDB();
   var pratinjau=buatPratinjauHasil(siswaAppState.hasil);
@@ -2112,8 +2185,14 @@ function kartuGabungHasil(){
      +"</td></tr>";
   }).join("");
   var cocok=pratinjau.filter(function(p){return p.siswa}).length;
-  return '<div class="card" style="margin-top:14px"><h3>2. Gabungkan Hasil Siswa</h3>'
-   +'<p class="mut">Sesudah siswa selesai, mereka mengirim <b>Kode Hasil</b> atau <b>file hasil</b> kepada guru. Masukkan di sini: nilai latihan masuk ke Nilai &amp; Analisis sebagai pertemuan “Latihan Aplikasi Siswa” (satu pertemuan per paket, hasil yang sama tidak menggandakan, nilai terbaru menang) dan pengumpulan tugas tercatat di bawah. Siswa yang tidak cocok dengan Data Siswa dilaporkan dan dilewati — tidak dibuatkan siswa baru.</p>'
+  return '<div class="card" style="margin-top:14px"><h3>2. Hasil Siswa Otomatis</h3>'
+   +'<p class="mut">Siswa cukup mengetuk <b>Kirim Hasil ke Guru</b> di Aplikasi Siswa. Hasil terkirim otomatis, lalu <b>terisi sendiri di sini dan di Nilai &amp; Analisis</b> saat Anda membuka Aplikasi Guru atau menu ini — tidak perlu siswa menyetor file/kode dan tidak perlu Anda mengunggah apa pun. Nilai dihitung ulang dari jawaban siswa, satu pertemuan per paket, hasil yang sama tidak menggandakan, nilai terbaru menang. Pengumpulan tugas tercatat di bawah.</p>'
+   +'<button class="btn" style="font-size:1.05rem;padding:13px 20px" onclick="ambilHasilOtomatis(true)"'+(antreanHasilState.sibuk?" disabled":"")+'>'
+   +(antreanHasilState.sibuk?"⏳ Mengambil hasil siswa…":"🔄 Ambil Hasil Siswa Sekarang")+'</button>'
+   +(antreanHasilState.msg
+     ?'<div class="result '+(antreanHasilState.err?"err":"ok")+'">'+esc(antreanHasilState.msg)+"</div>":"")
+   +'<h4 style="margin:18px 0 6px">Cadangan manual (bila pengiriman otomatis gagal)</h4>'
+   +'<p class="mut">Bila siswa terpaksa mengirim <b>Kode Hasil</b> atau <b>file hasil</b>, masukkan di sini. Siswa yang tidak cocok dengan Data Siswa dilaporkan dan dilewati — tidak dibuatkan siswa baru.</p>'
    +'<label class="f" for="saFileHasil">File hasil siswa (boleh memilih banyak file sekaligus)</label>'
    +'<input type="file" id="saFileHasil" accept=".json,application/json" multiple onchange="pilihHasilSiswa(this)">'
    +'<label class="f" for="saKodeHasil">Atau tempel Kode Hasil dari siswa</label>'
@@ -3040,6 +3119,8 @@ var goAsliHapus=go;
 go=function(v){
   goAsliHapus(v);
   if(v==="siswa"){try{sisipkanHapusSiswa()}catch(e){}}
+  if((v==="siswaApp"||v==="nilai")&&mode==="drive"&&state.role!=="Wali Murid")
+    setTimeout(function(){if(window.ambilHasilOtomatis)ambilHasilOtomatis(false)},50);
 };
 window.__hapusSiswaTest={hapusDataSiswa:hapusDataSiswa,
   kelasBolehHapusSiswa:kelasBolehHapusSiswa,bolehHapusSiswa:bolehHapusSiswa};

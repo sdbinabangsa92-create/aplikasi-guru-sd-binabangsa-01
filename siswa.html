@@ -208,9 +208,10 @@
       <button class="tombol terang" type="button" data-ke-tab="nilai">⭐ Nilai Saya</button>
       <div class="kartu">
         <h3>Kirim Hasil ke Guru</h3>
-        <p>Sesudah mengerjakan latihan/tugas, kirim file hasil ke gurumu.
-           Guru akan menggabungkannya di Aplikasi Guru.</p>
-        <button class="tombol emas" type="button" id="btn-kirim-beranda">📤 Kirim Hasil ke Guru</button>
+        <p>Sesudah mengerjakan latihan/tugas, ketuk tombol ini. Hasilmu terkirim
+           otomatis dan nilaimu terisi di Aplikasi Guru. Tidak perlu mengirim file.</p>
+        <button class="tombol emas" type="button" id="btn-kirim-beranda" style="font-size:20px">📤 Kirim Hasil ke Guru</button>
+        <div id="status-kirim-beranda"></div>
       </div>
     </div>
 
@@ -242,14 +243,15 @@
       <div id="isi-nilai"></div>
       <div class="kartu">
         <h3>Kirim Hasil ke Guru</h3>
-        <p>Kirim file hasil ke gurumu, lalu guru menggabungkannya di Aplikasi Guru.
-           Jawaban tugas dan nilai latihanmu ada di dalam file itu.</p>
-        <button class="tombol emas" type="button" id="btn-kirim-nilai">📤 Kirim Hasil ke Guru</button>
+        <p>Ketuk tombol ini, hasil latihan dan tugasmu terkirim otomatis.
+           Nilai latihanmu langsung terisi di Aplikasi Guru bagian Nilai.</p>
+        <button class="tombol emas" type="button" id="btn-kirim-nilai" style="font-size:20px">📤 Kirim Hasil ke Guru</button>
+        <div id="status-kirim-nilai"></div>
         <button class="tombol" type="button" id="btn-pdf-nilai">🖨️ Simpan PDF Hasil Saya</button>
-        <button class="tombol garis" type="button" id="btn-salin-kode">📋 Salin Kode Hasil</button>
+        <p class="kecil">Cadangan bila pengiriman otomatis gagal (mis. tidak ada internet):</p>
+        <button class="tombol garis" type="button" id="btn-unduh-hasil">⬇️ Unduh File Hasil (Cadangan)</button>
+        <button class="tombol garis" type="button" id="btn-salin-kode">📋 Salin Kode Hasil (Cadangan)</button>
         <button class="tombol wa" type="button" id="btn-wa">💬 Bagikan via WhatsApp</button>
-        <p class="kecil">Tombol WhatsApp hanya membuka pesan berisi nama, kelas, dan nilai terakhir.
-           Jangan lupa melampirkan file hasil yang sudah diunduh.</p>
       </div>
     </div>
 
@@ -385,7 +387,8 @@ const KUNCI = {
   profil: "siswa_profil",
   sesi: "siswa_sesi_terverifikasi",
   hasilId: "siswa_hasil_id",
-  cachePaket: "siswa_cache_paket"
+  cachePaket: "siswa_cache_paket",
+  terkirim: "siswa_terkirim_otomatis"
 };
 function simpanJSON(kunci, nilai){ try { localStorage.setItem(kunci, JSON.stringify(nilai)); } catch(e){} }
 function bacaJSON(kunci, bawaan){
@@ -777,10 +780,12 @@ function tampilHasilLatihan(paket, hasil){
     '<div class="nilai-besar">' + hasil.nilai + "</div>" +
     "<p><strong>" + pujian + "</strong></p>" +
     "<p>Benar " + hasil.benar + " dari " + hasil.total + " soal</p>" +
+    '<button class="tombol emas" type="button" id="btn-kirim-otomatis-hasil" style="font-size:20px">📤 Kirim Hasil ke Guru</button>' +
+    '<div id="status-kirim-hasil"></div>' +
     '<button class="tombol" type="button" id="btn-pdf-hasil">🖨️ Simpan PDF Hasil Ini</button>' +
-    '<button class="tombol emas" type="button" id="btn-coba-lagi">🔁 Coba Lagi</button>' +
+    '<button class="tombol terang" type="button" id="btn-coba-lagi">🔁 Coba Lagi</button>' +
     '<button class="tombol" type="button" id="btn-kembali-latihan">Kembali ke Daftar Latihan</button>' +
-    '<p class="kecil">Jangan lupa Kirim Hasil ke Guru dari Beranda atau Nilai Saya.</p></div>' +
+    '<p class="kecil">Ketuk Kirim Hasil ke Guru, nilaimu terisi otomatis di Aplikasi Guru. Tidak perlu mengirim file.</p></div>' +
     "<h3 style=\"margin:16px 2px 4px\">Pembahasan</h3>" +
     paket.butir.map((b, i) => {
       const d = hasil.detail[i];
@@ -798,6 +803,8 @@ function tampilHasilLatihan(paket, hasil){
         "</div>";
     }).join("");
   $("btn-pdf-hasil").addEventListener("click", () => simpanPdfHasil(paket, hasil));
+  $("btn-kirim-otomatis-hasil").addEventListener("click", () =>
+    kirimHasilOtomatis($("status-kirim-hasil"), $("btn-kirim-otomatis-hasil")));
   $("btn-coba-lagi").addEventListener("click", () => mulaiLatihan(paket));
   $("btn-kembali-latihan").addEventListener("click", gambarDaftarLatihan);
   window.scrollTo(0, 0);
@@ -849,7 +856,8 @@ function tampilTugas(tugas){
     '<textarea id="jawaban-tugas" placeholder="Tulis jawabanmu di sini…"></textarea>' +
     '<button class="tombol emas" type="button" id="btn-kumpul-tugas" style="font-size:19px">' +
     (sebelumnya ? "Perbarui Jawaban" : "Kumpulkan") + "</button>" +
-    '<p class="kecil">Jawaban tersimpan di HP ini. Sesudah itu, Kirim Hasil ke Guru dari Beranda atau Nilai Saya agar guru menerimanya.</p>' +
+    '<p class="kecil">Sesudah mengetuk Kumpulkan, jawabanmu terkirim otomatis ke guru. Tidak perlu mengirim file.</p>' +
+    '<div id="status-kirim-tugas"></div>' +
     '<button class="tombol garis" type="button" id="btn-kembali-tugas">Kembali</button></div>';
   if (sebelumnya) $("jawaban-tugas").value = sebelumnya.jawaban || "";
   $("btn-kembali-tugas").addEventListener("click", gambarDaftarTugas);
@@ -871,7 +879,8 @@ function tampilTugas(tugas){
     gambarBeranda();
     tampilTugas(tugas);
     tampilPesan($("pesan-tugas"), "bagus",
-      "✅ Tugas sudah dikumpulkan dan tersimpan di HP ini. Jangan lupa Kirim Hasil ke Guru.");
+      "✅ Tugas sudah dikumpulkan. Mengirim otomatis ke guru…");
+    kirimHasilOtomatis($("status-kirim-tugas"), null);
   });
   window.scrollTo(0, 0);
 }
@@ -1087,12 +1096,77 @@ function bagikanWhatsApp(){
     (terakhir
       ? "Nilai latihan terakhir saya: " + terakhir.nilai + " (" + (terakhir.judul || "Latihan") + ").\n"
       : "Saya sudah mengerjakan tugas dari Aplikasi Siswa.\n") +
-    "Saya melampirkan file hasil (hasil-siswa-….json) dari Aplikasi Siswa SD Bina Bangsa 01. " +
-    "Mohon file itu digabungkan di Aplikasi Guru. Terima kasih.";
+    "Hasil saya sudah saya kirim otomatis dari Aplikasi Siswa SD Bina Bangsa 01. " +
+    "Terima kasih.";
   window.open("https://wa.me/?text=" + encodeURIComponent(teks), "_blank");
 }
-$("btn-kirim-beranda").addEventListener("click", unduhHasil);
-$("btn-kirim-nilai").addEventListener("click", unduhHasil);
+/* Kirim hasil otomatis ke endpoint sekolah. Server memeriksa
+   nama+kelas+NISN terhadap paket terbit dan menghitung ulang nilai
+   dari jawaban, jadi nilai di sini tidak perlu dipercaya server.
+   text/plain agar permintaan sederhana (tanpa preflight CORS). */
+function tandaiTerkirim(kunci){
+  const t = bacaJSON(KUNCI.terkirim, {});
+  t[kunci] = new Date().toISOString();
+  simpanJSON(KUNCI.terkirim, t);
+}
+async function kirimHasilOtomatis(elStatus, tombol){
+  const riwayat = ambilRiwayat();
+  const terbaruPerPaket = {};
+  riwayat.forEach(r => {
+    if (!r.paketId) return;
+    if (!terbaruPerPaket[r.paketId] ||
+        String(r.selesaiPada || "") >= String(terbaruPerPaket[r.paketId].selesaiPada || ""))
+      terbaruPerPaket[r.paketId] = r;
+  });
+  const terkumpul = ambilTugasTerkumpul();
+  const payload = {
+    aksi: "kirimHasil",
+    nama: profil.nama,
+    kelas: normalisasiKelas(profil.kelas),
+    nisn: normalisasiNisn(profil.nisn),
+    latihan: Object.keys(terbaruPerPaket).map(k => {
+      const r = terbaruPerPaket[k];
+      return { paketId: r.paketId, selesaiPada: r.selesaiPada,
+        jawaban: (r.jawaban || []).map(j => ({ butirId: j.butirId, pilihan: j.pilihan })) };
+    }),
+    tugas: Object.keys(terkumpul).map(k => {
+      const t = terkumpul[k];
+      return { tugasId: t.tugasId, jawaban: t.jawaban, dikumpulkanPada: t.dikumpulkanPada };
+    })
+  };
+  if (!payload.latihan.length && !payload.tugas.length) {
+    tampilPesan(elStatus || $("pesan-utama"), "salah",
+      "Belum ada hasil latihan/tugas yang bisa dikirim. Kerjakan dulu ya.");
+    return false;
+  }
+  if (tombol) { tombol.disabled = true; tombol.textContent = "⏳ Mengirim ke guru… jangan tutup halaman ini"; }
+  tampilPesan(elStatus || $("pesan-utama"), "bagus", "⏳ Mengirim hasil ke guru…");
+  try {
+    const respon = await fetch(PAKET_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const data = await respon.json();
+    if (!data || !data.ok) throw new Error((data && data.pesan) || "Pengiriman ditolak server.");
+    payload.latihan.forEach(l => tandaiTerkirim("latihan|" + l.paketId + "|" + l.selesaiPada));
+    payload.tugas.forEach(t => tandaiTerkirim("tugas|" + t.tugasId + "|" + t.dikumpulkanPada));
+    tampilPesan(elStatus || $("pesan-utama"), "bagus",
+      "✅ Hasil terkirim ke guru. Nilai latihanmu akan terisi otomatis di Aplikasi Guru.");
+    if (tombol) tombol.textContent = "✅ Sudah Terkirim ke Guru";
+    return true;
+  } catch (e) {
+    tampilPesan(elStatus || $("pesan-utama"), "salah",
+      "❌ Hasil belum terkirim: " + e.message + " Periksa internetmu, lalu ketuk Kirim Hasil ke Guru lagi. Hasilmu tetap tersimpan di HP ini.");
+    if (tombol) { tombol.disabled = false; tombol.textContent = "📤 Kirim Hasil ke Guru (Coba Lagi)"; }
+    return false;
+  }
+}
+$("btn-kirim-beranda").addEventListener("click", () =>
+  kirimHasilOtomatis($("status-kirim-beranda"), $("btn-kirim-beranda")));
+$("btn-kirim-nilai").addEventListener("click", () =>
+  kirimHasilOtomatis($("status-kirim-nilai"), $("btn-kirim-nilai")));
+$("btn-unduh-hasil").addEventListener("click", unduhHasil);
 $("btn-pdf-nilai").addEventListener("click", simpanPdfSemuaHasil);
 $("btn-salin-kode").addEventListener("click", salinKodeHasil);
 $("btn-wa").addEventListener("click", bagikanWhatsApp);
