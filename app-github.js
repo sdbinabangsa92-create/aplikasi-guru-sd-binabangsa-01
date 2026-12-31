@@ -2815,6 +2815,175 @@ window.__pdfTest={htmlPdfLaporan:htmlPdfLaporan,
   datasetHasilSiswaPdf:datasetHasilSiswaPdf,
   datasetAbsenRiwayatPdf:datasetAbsenRiwayatPdf};
 
+
+/* ---------- Hapus Siswa (siswa pindah) ----------
+   Tombol Hapus pada tiap baris Data Siswa, hapus terpilih, dan
+   Hapus Semua Data Siswa per kelas / semua kelas (TU & Kepala
+   Sekolah). Data terkait siswa yang dihapus ikut dibersihkan:
+   nilai per pertemuan, absensi, catatan, pengumpulan tugas/hasil
+   Aplikasi Siswa, dan akses wali. Siswa lain, soal, dan tugas
+   kelas tidak disentuh. Remedial otomatis mengikuti nilai. */
+function kelasBolehHapusSiswa(){
+  if(fullAccess())return KELAS.slice();
+  if(state.role==="Guru Kelas")return [state.rombel];
+  if(state.role==="Guru Mapel")
+    return (state.rombelList&&state.rombelList.length?state.rombelList:[state.rombel]).slice();
+  return [];
+}
+function bolehHapusSiswa(s){
+  return !!s&&kelasBolehHapusSiswa().indexOf(s.kelas)>=0;
+}
+function hapusDataSiswa(daftar){
+  pastikanDB();
+  var target=(daftar||[]).filter(bolehHapusSiswa);
+  if(!target.length)return 0;
+  var kunci={},nisnSet={},namaKelas={};
+  target.forEach(function(s){
+    kunci[String(s.nisn)+"|"+s.kelas]=1;
+    if(s.nisn)nisnSet[String(s.nisn)]=1;
+    namaKelas[s.nama+" ("+s.kelas+")"]=1;
+  });
+  siswa=siswa.filter(function(s){return !kunci[String(s.nisn)+"|"+s.kelas]});
+  DB.nilaiPertemuan=(DB.nilaiPertemuan||[]).map(function(p){
+    if(p&&p.nilai){var n={};Object.keys(p.nilai).forEach(function(nisn){
+      if(!nisnSet[String(nisn)])n[nisn]=p.nilai[nisn]});p.nilai=n;}
+    if(p&&p.aplikasiSiswaPada){var a={};Object.keys(p.aplikasiSiswaPada).forEach(function(nisn){
+      if(!nisnSet[String(nisn)])a[nisn]=p.aplikasiSiswaPada[nisn]});p.aplikasiSiswaPada=a;}
+    return p;});
+  DB.absenRiwayat=(DB.absenRiwayat||[]).filter(function(a){return !nisnSet[String(a.nisn)]});
+  DB.waliLinks=(DB.waliLinks||[]).filter(function(l){return !nisnSet[String(l.nisn)]});
+  DB.tugasPengumpulan=(DB.tugasPengumpulan||[]).filter(function(t){return !nisnSet[String(t.nisn)]});
+  catatan=(catatan||[]).filter(function(c){
+    if(namaKelas[c.siswa])return false;
+    /* catatan lama hanya memuat nama: hapus hanya bila nama itu
+       tidak lagi dimiliki siswa lain yang tersisa */
+    return !(target.some(function(s){return s.nama===c.siswa})
+      &&!siswa.some(function(s){return s.nama===c.siswa}));
+  });
+  collectDB();markDirty();
+  return target.length;
+}
+function selesaiHapusSiswa(jumlah,label){
+  var simpan=(typeof saveAll==="function")?saveAll(true):Promise.resolve();
+  Promise.resolve(simpan).catch(function(){}).then(function(){
+    go("siswa");
+    toast(jumlah+" siswa dihapus ("+label+"). Terbitkan ulang Aplikasi Siswa dan akses wali agar ikut terbaru.");
+  });
+}
+window.hapusSatuSiswa=function(nisn,kelas){
+  var s=siswa.filter(function(x){return String(x.nisn)===String(nisn)&&x.kelas===kelas})[0];
+  if(!s){toast("Siswa tidak ditemukan, muat ulang halaman Data Siswa.");return}
+  if(!bolehHapusSiswa(s)){toast("Anda tidak berhak menghapus siswa kelas "+s.kelas+".");return}
+  var pesan="Hapus siswa ini?\n\nNama: "+s.nama+"\nKelas: "+s.kelas+"\nNISN: "+(s.nisn||"-")
+    +"\n\nNilai per pertemuan, absensi, catatan, pengumpulan tugas, hasil Aplikasi Siswa, "
+    +"dan akses wali siswa ini ikut terhapus. Siswa lain, soal, dan tugas kelas tidak terhapus. "
+    +"Tindakan ini tidak bisa dibatalkan.";
+  if(!confirm(pesan))return;
+  if(!confirm("Yakin? "+s.nama+" (kelas "+s.kelas+", NISN "+(s.nisn||"-")+") akan dihapus permanen."))return;
+  selesaiHapusSiswa(hapusDataSiswa([s]),s.nama);
+};
+window.hapusSiswaTerpilih=function(){
+  var boxes=document.querySelectorAll(".pilihHapusSiswa:checked");
+  var daftar=[];
+  boxes.forEach(function(b){
+    var p=b.value.split("|");
+    var s=siswa.filter(function(x){return String(x.nisn)===p[0]&&x.kelas===p[1]})[0];
+    if(s&&bolehHapusSiswa(s))daftar.push(s);
+  });
+  if(!daftar.length){toast("Centang dulu siswa yang mau dihapus.");return}
+  var nama=daftar.map(function(s){return "- "+s.nama+" (kelas "+s.kelas+", NISN "+(s.nisn||"-")+")"}).join("\n");
+  if(!confirm("Hapus "+daftar.length+" siswa terpilih?\n\n"+nama
+    +"\n\nSemua data terkait mereka ikut terhapus dan tidak bisa dibatalkan."))return;
+  if(!confirm("Yakin menghapus "+daftar.length+" siswa tersebut secara permanen?"))return;
+  selesaiHapusSiswa(hapusDataSiswa(daftar),"terpilih");
+};
+window.hapusSemuaSiswaKelas=function(){
+  var sel=$("hapusKelasPilihan");
+  var kelas=sel?sel.value:"";
+  if(kelasBolehHapusSiswa().indexOf(kelas)<0){toast("Anda tidak berhak menghapus siswa kelas "+kelas+".");return}
+  var daftar=siswa.filter(function(s){return s.kelas===kelas});
+  if(!daftar.length){toast("Kelas "+kelas+" sudah tidak punya data siswa.");return}
+  if(!confirm("Hapus SEMUA "+daftar.length+" data siswa kelas "+kelas+"?\n\n"
+    +"Nilai, absensi, catatan, pengumpulan tugas, hasil Aplikasi Siswa, dan akses wali mereka "
+    +"ikut terhapus. Soal dan tugas kelas tetap ada. Tindakan ini tidak bisa dibatalkan."))return;
+  var ketik=prompt("Untuk memastikan, ketik persis: HAPUS KELAS "+kelas);
+  if(ketik!=="HAPUS KELAS "+kelas){toast("Penghapusan dibatalkan, tulisan konfirmasi tidak sama.");return}
+  selesaiHapusSiswa(hapusDataSiswa(daftar),"kelas "+kelas);
+};
+window.hapusSemuaSiswaSekolah=function(){
+  if(!fullAccess()){toast("Hanya TU dan Kepala Sekolah yang bisa menghapus semua data siswa satu sekolah.");return}
+  var daftar=siswa.slice();
+  if(!daftar.length){toast("Sudah tidak ada data siswa.");return}
+  if(!confirm("Hapus SEMUA "+daftar.length+" data siswa dari SEMUA kelas (1A-6D)?\n\n"
+    +"Nilai, absensi, catatan, pengumpulan tugas, hasil Aplikasi Siswa, dan akses wali semua siswa "
+    +"ikut terhapus. Soal dan tugas kelas tetap ada. Tindakan ini tidak bisa dibatalkan."))return;
+  var ketik=prompt("Untuk memastikan, ketik persis: HAPUS SEMUA SISWA");
+  if(ketik!=="HAPUS SEMUA SISWA"){toast("Penghapusan dibatalkan, tulisan konfirmasi tidak sama.");return}
+  selesaiHapusSiswa(hapusDataSiswa(daftar),"semua kelas");
+};
+function sisipkanHapusSiswa(){
+  var main=$("main"),tb=$("tb");
+  if(!main||!tb||document.getElementById("hapusSiswaBar"))return;
+  var kelasList=kelasBolehHapusSiswa();
+  if(!kelasList.length)return;
+  var bar=document.createElement("div");
+  bar.id="hapusSiswaBar";bar.className="card";
+  bar.style.cssText="margin-bottom:14px;border:1px solid #e5b4b4";
+  bar.innerHTML="<h3>🗑️ Hapus Siswa</h3>"
+    +"<p class='mut'>Untuk siswa yang pindah: ketuk <b>Hapus</b> pada baris siswa, atau centang beberapa siswa lalu <b>Hapus Terpilih</b>. "
+    +"Data terkait siswa yang dihapus (nilai, absensi, catatan, pengumpulan tugas, hasil Aplikasi Siswa, akses wali) ikut terhapus; siswa lain, soal, dan tugas kelas tidak terhapus.</p>"
+    +"<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center'>"
+    +"<button class='btn' style='background:#b3261e;padding:12px 16px' onclick='hapusSiswaTerpilih()'>🗑️ Hapus Terpilih</button>"
+    +"<label class='f' style='margin:0'>Kelas <select id='hapusKelasPilihan'>"
+    +kelasList.map(function(k){return "<option"+(k===state.rombel?" selected":"")+">"+k+"</option>"}).join("")
+    +"</select></label>"
+    +"<button class='btn ghost' style='color:#b3261e;border-color:#b3261e;padding:12px 16px' onclick='hapusSemuaSiswaKelas()'>Hapus Semua Data Siswa Kelas Ini</button>"
+    +(fullAccess()
+      ?"<button class='btn ghost' style='color:#b3261e;border-color:#b3261e;padding:12px 16px' onclick='hapusSemuaSiswaSekolah()'>Hapus Semua Data Siswa Semua Kelas</button>"
+      :"")
+    +"</div>";
+  var tabelCard=tb.closest(".card");
+  if(tabelCard&&tabelCard.parentNode===main)main.insertBefore(bar,tabelCard);
+  else main.appendChild(bar);
+  function pasangTombolBaris(){
+    var head=main.querySelector("table thead tr");
+    if(head&&!head.querySelector(".thHapusSiswa")){
+      var th=document.createElement("th");th.className="thHapusSiswa";th.textContent="Hapus";
+      head.appendChild(th);
+    }
+    tb.querySelectorAll("tr").forEach(function(tr){
+      if(tr.dataset.hapusSiap)return;
+      var sel=tr.querySelectorAll("td");
+      if(sel.length<3)return;
+      var nama=sel[0].textContent.trim(),kelas=sel[1].textContent.trim(),nisn=sel[2].textContent.trim();
+      var s=siswa.filter(function(x){return x.nama===nama&&x.kelas===kelas&&String(x.nisn)===nisn})[0];
+      tr.dataset.hapusSiap="1";
+      var td=document.createElement("td");
+      if(s&&bolehHapusSiswa(s)){
+        td.innerHTML="<label style='display:inline-flex;gap:6px;align-items:center;margin-right:8px'>"
+          +"<input type='checkbox' class='pilihHapusSiswa' value='"+esc(String(s.nisn))+"|"+esc(s.kelas)+"'> Pilih</label>"
+          +"<button class='btn small' style='background:#b3261e;color:#fff' "
+          +"onclick=\"hapusSatuSiswa('"+esc(String(s.nisn)).replace(/'/g,"\\'")+"','"+esc(s.kelas)+"')\">🗑️ Hapus</button>";
+      }else{
+        td.innerHTML="<span class='mut'>—</span>";
+      }
+      tr.appendChild(td);
+    });
+  }
+  pasangTombolBaris();
+  if(window.MutationObserver){
+    var obs=new MutationObserver(function(){pasangTombolBaris()});
+    obs.observe(tb,{childList:true});
+  }
+}
+var goAsliHapus=go;
+go=function(v){
+  goAsliHapus(v);
+  if(v==="siswa"){try{sisipkanHapusSiswa()}catch(e){}}
+};
+window.__hapusSiswaTest={hapusDataSiswa:hapusDataSiswa,
+  kelasBolehHapusSiswa:kelasBolehHapusSiswa,bolehHapusSiswa:bolehHapusSiswa};
+
 /* ---------- inisialisasi tampilan login ---------- */
 function init(){
   var warn=$("configWarn");
