@@ -167,15 +167,6 @@
       <div id="pesan-paket"></div>
       <p id="teks-paket">Latihan dari gurumu belum diterbitkan. Minta gurumu menerbitkannya dulu ya.</p>
       <button class="tombol" id="btn-kembali-login" type="button">Kembali</button>
-      <div>
-        <button class="tautan-kecil" id="btn-bantuan-paket" type="button">Dibantu guru/orang tua: tempel link di sini</button>
-      </div>
-      <div id="bantuan-paket" class="sembunyi" style="text-align:left">
-        <label for="input-paket">Link dari guru</label>
-        <input type="text" id="input-paket" placeholder="Tempel link dari guru" autocomplete="off">
-        <button class="tombol garis" id="btn-simpan-paket" type="button">Muat</button>
-        <button class="tombol garis sembunyi" id="btn-coba-lagi-paket" type="button">Coba Lagi</button>
-      </div>
     </div>
   </section>
 
@@ -193,9 +184,6 @@
         <input type="tel" id="input-nisn" placeholder="Nomor NISN" inputmode="numeric" autocomplete="off">
         <button class="tombol emas" id="btn-masuk" type="submit" style="font-size:22px">Masuk</button>
       </form>
-      <div class="tengah">
-        <button class="tautan-kecil" id="btn-ganti-paket-login" type="button">Dibantu guru/orang tua: tempel link di sini</button>
-      </div>
     </div>
   </section>
 
@@ -255,6 +243,7 @@
         <p>Kirim file hasil ke gurumu, lalu guru menggabungkannya di Aplikasi Guru.
            Jawaban tugas dan nilai latihanmu ada di dalam file itu.</p>
         <button class="tombol emas" type="button" id="btn-kirim-nilai">📤 Kirim Hasil ke Guru</button>
+        <button class="tombol" type="button" id="btn-pdf-nilai">🖨️ Simpan PDF Hasil Saya</button>
         <button class="tombol garis" type="button" id="btn-salin-kode">📋 Salin Kode Hasil</button>
         <button class="tombol wa" type="button" id="btn-wa">💬 Bagikan via WhatsApp</button>
         <p class="kecil">Tombol WhatsApp hanya membuka pesan berisi nama, kelas, dan nilai terakhir.
@@ -270,8 +259,7 @@
         <p><strong>Kelas:</strong> <span id="profil-kelas"></span></p>
         <p><strong>NISN:</strong> <span id="profil-nisn"></span></p>
         <button class="tombol garis" type="button" id="btn-ganti-profil">✏️ Ganti Nama / Kelas / NISN</button>
-        <button class="tombol terang" type="button" id="btn-muat-ulang">🔄 Muat Ulang Paket dari Guru</button>
-        <button class="tombol garis" type="button" id="btn-ganti-paket-profil">🔗 Bantuan Guru/Orang Tua</button>
+        <button class="tombol terang" type="button" id="btn-muat-ulang">🔄 Muat Ulang Latihan dari Guru</button>
         <button class="tombol merah" type="button" id="btn-keluar">Keluar</button>
       </div>
       <p class="kecil tengah">Aplikasi Siswa SD Bina Bangsa 01<br><em>Excellent &amp; Trustworthy</em></p>
@@ -298,9 +286,12 @@
 
 <script>
 "use strict";
-/* ID file paket-siswa.json di Drive sekolah.
-   Kosong = siswa membuka link dari guru (?paket=<FILE_ID>) atau menempel link paket. */
-const PAKET_FILE_ID = "";
+/* Alamat tetap penyedia paket siswa (Google Apps Script milik akun
+   sekolah). Siswa cukup membuka siswa.html ini dan masuk dengan nama,
+   kelas, dan NISN — tidak ada link paket per kelas dan tidak ada yang
+   perlu ditempel. Endpoint mencari paket-siswa.json terbaru yang
+   diterbitkan guru dari Aplikasi Guru. */
+const PAKET_ENDPOINT = "";
 
 /* === FUNGSI MURNI MULAI (tanpa DOM, bisa diuji dengan node) === */
 const DAFTAR_KELAS = [];
@@ -365,16 +356,6 @@ function hitungNilai(butir, jawaban){
   if (nilai > 100) nilai = 100;
   return { nilai: nilai, benar: benar, total: daftar.length, detail: detail };
 }
-function ekstrakFileId(teks){
-  const s = String(teks || "").trim();
-  if (!s) return "";
-  let m = s.match(/\/file\/d\/([A-Za-z0-9_-]+)/);
-  if (m) return m[1];
-  m = s.match(/[?&]id=([A-Za-z0-9_-]+)/);
-  if (m) return m[1];
-  if (/^[A-Za-z0-9_-]{10,}$/.test(s)) return s;
-  return "";
-}
 function base64DariTeks(teks){
   const bytes = new TextEncoder().encode(String(teks));
   let biner = "";
@@ -399,7 +380,6 @@ function buatObjekHasil(p){
 
 /* ---------- Penyimpanan lokal ---------- */
 const KUNCI = {
-  paketId: "siswa_paket_file_id",
   profil: "siswa_profil",
   sesi: "siswa_sesi_terverifikasi",
   hasilId: "siswa_hasil_id",
@@ -412,8 +392,6 @@ function bacaJSON(kunci, bawaan){
 }
 let profil = bacaJSON(KUNCI.profil, null);           // {nama, kelas, nisn}
 let paketData = null;                                // isi paket-siswa.json
-let paketFileId = "";
-let kelasAwalDariUrl = "";
 
 function kunciRiwayat(){ return "siswa_riwayat_" + normalisasiNisn(profil && profil.nisn); }
 function kunciTugas(){ return "siswa_tugas_" + normalisasiNisn(profil && profil.nisn); }
@@ -478,77 +456,56 @@ function daftarTugasKelas(){
   return (d && Array.isArray(d.tugas)) ? d.tugas : [];
 }
 
-async function unduhPaket(fileId){
-  const url = "https://drive.google.com/uc?export=download&id=" +
-              encodeURIComponent(fileId) + "&confirm=t";
-  const respon = await fetch(url);
+async function unduhPaket(){
+  if (!PAKET_ENDPOINT) {
+    const e = new Error("belum-terbit"); e.belumTerbit = true; throw e;
+  }
+  const respon = await fetch(PAKET_ENDPOINT, { cache: "no-store" });
   if (!respon.ok) throw new Error("Unduhan gagal (kode " + respon.status + ").");
   const teks = await respon.text();
   let data;
   try { data = JSON.parse(teks); }
-  catch(e){ throw new Error("Isi paket tidak bisa dibaca. Minta guru memeriksa link paketnya."); }
+  catch(e){ throw new Error("Latihan dari guru belum bisa dibaca. Coba lagi sebentar lagi."); }
+  if (data && data.belumTerbit) {
+    const e = new Error("belum-terbit"); e.belumTerbit = true; throw e;
+  }
   if (!data || typeof data !== "object" || !data.kelas || typeof data.kelas !== "object")
-    throw new Error("Isi paket tidak sesuai. Minta guru menerbitkan ulang paket siswa.");
+    throw new Error("Latihan dari guru belum bisa dibaca. Minta gurumu menerbitkan ulang.");
   if (data.app && data.app !== "aplikasi-siswa-sd-bina-bangsa-01")
-    throw new Error("File ini bukan paket Aplikasi Siswa. Minta link yang benar dari guru.");
+    throw new Error("Latihan dari guru belum bisa dibaca. Minta gurumu menerbitkan ulang.");
   return data;
 }
 
-async function muatPaket(fileId, dariCacheBoleh, diam){
+async function muatPaket(dariCacheBoleh, diam){
   if (!diam) {
     tampilLayar("memuat");
     $("teks-memuat").textContent = "Memuat latihan dan tugas dari guru…";
   }
   try {
-    paketData = await unduhPaket(fileId);
-    paketFileId = fileId;
-    try { localStorage.setItem(KUNCI.paketId, fileId); } catch(e){}
-    simpanJSON(KUNCI.cachePaket, { fileId: fileId, data: paketData });
+    paketData = await unduhPaket();
+    simpanJSON(KUNCI.cachePaket, { data: paketData });
     return { ok: true, dariCache: false };
   } catch (err) {
-    if (dariCacheBoleh) {
+    if (dariCacheBoleh && !err.belumTerbit) {
       const cache = bacaJSON(KUNCI.cachePaket, null);
-      if (cache && cache.fileId === fileId && cache.data && cache.data.kelas) {
-        paketData = cache.data; paketFileId = fileId;
+      if (cache && cache.data && cache.data.kelas) {
+        paketData = cache.data;
         return { ok: true, dariCache: true, pesan: err.message };
       }
     }
-    return { ok: false, pesan: err.message || "Gagal memuat paket." };
+    return { ok: false, belumTerbit: !!err.belumTerbit,
+             pesan: err.belumTerbit ? "" : (err.message || "Gagal memuat latihan.") };
   }
 }
 
-function tampilLayarPaket(pesanSalah, fileIdIsi){
+function tampilLayarPaket(){
   tampilLayar("paket");
   $("judul-paket").textContent = "Latihan Belum Diterbitkan";
   $("teks-paket").textContent =
     "Latihan dari gurumu belum diterbitkan. Minta gurumu menerbitkannya dulu ya.";
   tampilPesan($("pesan-paket"), "", "");
-  if (fileIdIsi) $("input-paket").value = fileIdIsi;
-  $("btn-coba-lagi-paket").classList.toggle("sembunyi", !fileIdIsi);
-  $("bantuan-paket").classList.add("sembunyi");
 }
 $("btn-kembali-login").addEventListener("click", () => tampilLogin("", ""));
-$("btn-bantuan-paket").addEventListener("click", () =>
-  $("bantuan-paket").classList.toggle("sembunyi"));
-
-$("btn-simpan-paket").addEventListener("click", async () => {
-  const id = ekstrakFileId($("input-paket").value);
-  if (!id) {
-    tampilPesan($("pesan-paket"), "salah",
-      "Link belum terbaca. Tempel link lengkap dari guru, lalu coba lagi.");
-    return;
-  }
-  const hasil = await muatPaket(id, false);
-  if (hasil.ok) sesudahPaketDimuat(hasil);
-  else tampilLayarPaket("", id);
-});
-$("btn-coba-lagi-paket").addEventListener("click", async () => {
-  const id = ekstrakFileId($("input-paket").value) || paketFileId;
-  if (!id) { tampilLayarPaket("", ""); return; }
-  const hasil = await muatPaket(id, true);
-  if (hasil.ok) sesudahPaketDimuat(hasil);
-  else tampilLayarPaket("", id);
-});
 
 /* ---------- Login siswa ---------- */
 function isiPilihanKelas(){
@@ -564,8 +521,6 @@ function tampilLogin(pesan, jenis){
     if (DAFTAR_KELAS.includes(normalisasiKelas(profil.kelas)))
       $("input-kelas").value = normalisasiKelas(profil.kelas);
     $("input-nisn").value = profil.nisn || "";
-  } else if (kelasAwalDariUrl) {
-    $("input-kelas").value = kelasAwalDariUrl;
   }
 }
 
@@ -583,24 +538,20 @@ $("form-login").addEventListener("submit", async (ev) => {
   }
   if (!window.crypto || !crypto.subtle) {
     tampilPesan($("pesan-login"), "salah",
-      "Browser ini belum bisa memeriksa data siswa. Buka aplikasi lewat link resmi dari guru di Chrome, ya.");
+      "Browser ini belum bisa memeriksa data siswa. Buka Aplikasi Siswa ini di Chrome, ya.");
     return;
   }
   if (!paketData) {
-    let fileId = paketFileId;
-    if (!fileId) { try { fileId = localStorage.getItem(KUNCI.paketId) || ""; } catch(e){} }
-    if (fileId) {
-      const btnMuat = $("btn-masuk");
-      btnMuat.disabled = true; btnMuat.textContent = "Memeriksa…";
-      const hasilMuat = await muatPaket(fileId, true, true);
-      btnMuat.disabled = false; btnMuat.textContent = "Masuk";
-      if (!hasilMuat.ok) { tampilLayarPaket("", fileId); return; }
-    }
+    const btnMuat = $("btn-masuk");
+    btnMuat.disabled = true; btnMuat.textContent = "Memeriksa…";
+    const hasilMuat = await muatPaket(true, true);
+    btnMuat.disabled = false; btnMuat.textContent = "Masuk";
+    if (!hasilMuat.ok) { tampilLayarPaket(); return; }
   }
   const dataKelas = paketData && paketData.kelas ? paketData.kelas[kelas] : null;
   if (!dataKelas || !dataKelas.garamKelas ||
       !Array.isArray(dataKelas.siswaHash) || !dataKelas.siswaHash.length) {
-    tampilLayarPaket("", paketFileId);
+    tampilLayarPaket();
     return;
   }
   const btn = $("btn-masuk");
@@ -614,7 +565,7 @@ $("form-login").addEventListener("submit", async (ev) => {
     }
     profil = { nama: nama, kelas: kelas, nisn: nisn };
     simpanJSON(KUNCI.profil, profil);
-    simpanJSON(KUNCI.sesi, { fileId: paketFileId, kelas: kelas, nisn: nisn,
+    simpanJSON(KUNCI.sesi, { kelas: kelas, nisn: nisn,
                              terverifikasiPada: new Date().toISOString() });
     masukAplikasi("");
   } catch (err) {
@@ -624,12 +575,6 @@ $("form-login").addEventListener("submit", async (ev) => {
     btn.disabled = false; btn.textContent = "Masuk";
   }
 });
-$("btn-ganti-paket-login").addEventListener("click", () => tampilLayarPaket("", paketFileId));
-
-async function sesudahPaketDimuat(hasilMuat){
-  tampilLogin("", "");
-}
-
 /* ---------- Navigasi tab ---------- */
 function pindahTab(nama){
   for (const t of ["beranda","latihan","tugas","nilai","profil"])
@@ -668,7 +613,7 @@ function gambarBeranda(){
   $("ringkas-nilai").textContent = riwayat.length ? riwayat[riwayat.length - 1].nilai : "–";
   $("beranda-kosong").innerHTML = (!latihan.length && !tugas.length)
     ? '<div class="pesan info">Belum ada latihan/tugas dari guru untuk kelasmu. ' +
-      'Tunggu guru menerbitkannya, lalu muat ulang paket dari Profil.</div>'
+      'Tunggu guru menerbitkannya, lalu muat ulang dari Profil.</div>'
     : "";
 }
 
@@ -685,7 +630,7 @@ function gambarDaftarLatihan(){
     $("isi-daftar-latihan").innerHTML =
       '<div class="kartu tengah"><p style="font-size:40px;margin:0">📭</p>' +
       "<p><strong>Belum ada latihan/tugas dari guru untuk kelasmu.</strong></p>" +
-      '<p class="kecil">Tunggu guru menerbitkan latihan, lalu muat ulang paket dari Profil.</p></div>';
+      '<p class="kecil">Tunggu guru menerbitkan latihan, lalu muat ulang dari Profil.</p></div>';
     return;
   }
   const riwayat = ambilRiwayat();
@@ -830,6 +775,7 @@ function tampilHasilLatihan(paket, hasil){
     '<div class="nilai-besar">' + hasil.nilai + "</div>" +
     "<p><strong>" + pujian + "</strong></p>" +
     "<p>Benar " + hasil.benar + " dari " + hasil.total + " soal</p>" +
+    '<button class="tombol" type="button" id="btn-pdf-hasil">🖨️ Simpan PDF Hasil Ini</button>' +
     '<button class="tombol emas" type="button" id="btn-coba-lagi">🔁 Coba Lagi</button>' +
     '<button class="tombol" type="button" id="btn-kembali-latihan">Kembali ke Daftar Latihan</button>' +
     '<p class="kecil">Jangan lupa Kirim Hasil ke Guru dari Beranda atau Nilai Saya.</p></div>' +
@@ -849,6 +795,7 @@ function tampilHasilLatihan(paket, hasil){
         (b.pembahasan ? "<p>" + esc(b.pembahasan) + "</p>" : "") +
         "</div>";
     }).join("");
+  $("btn-pdf-hasil").addEventListener("click", () => simpanPdfHasil(paket, hasil));
   $("btn-coba-lagi").addEventListener("click", () => mulaiLatihan(paket));
   $("btn-kembali-latihan").addEventListener("click", gambarDaftarLatihan);
   window.scrollTo(0, 0);
@@ -863,7 +810,7 @@ function gambarDaftarTugas(){
     $("isi-daftar-tugas").innerHTML =
       '<div class="kartu tengah"><p style="font-size:40px;margin:0">📭</p>' +
       "<p><strong>Belum ada latihan/tugas dari guru untuk kelasmu.</strong></p>" +
-      '<p class="kecil">Tunggu guru menerbitkan tugas, lalu muat ulang paket dari Profil.</p></div>';
+      '<p class="kecil">Tunggu guru menerbitkan tugas, lalu muat ulang dari Profil.</p></div>';
     return;
   }
   const terkumpul = ambilTugasTerkumpul();
@@ -978,12 +925,102 @@ $("btn-keluar").addEventListener("click", () =>
       kerja = null;
       tampilLogin("", "info");
     }));
-$("btn-ganti-paket-profil").addEventListener("click", () => tampilLayarPaket("", paketFileId));
 $("btn-muat-ulang").addEventListener("click", async () => {
-  const hasil = await muatPaket(paketFileId, true);
+  const hasil = await muatPaket(true);
   if (hasil.ok) masukAplikasi("Latihan dan tugas terbaru dari guru sudah dimuat.");
-  else tampilLayarPaket("", paketFileId);
+  else tampilLayarPaket();
 });
+
+
+/* ---------- Simpan PDF hasil siswa ---------- */
+function htmlPdfHasil(judul, isiHtml){
+  return "<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'>"
+   + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+   + "<title>" + esc(judul) + " — SD Bina Bangsa 01</title><style>"
+   + "@page{size:A4;margin:16mm 14mm 18mm;"
+   + "@bottom-center{content:'SD Bina Bangsa 01 — Halaman ' counter(page) ' dari ' counter(pages);"
+   + "font-family:Arial,sans-serif;font-size:9pt;color:#5c7263}}"
+   + "body{font-family:Arial,Helvetica,sans-serif;color:#17301f;font-size:11.5pt;line-height:1.5;margin:0}"
+   + ".kop{text-align:center;border-bottom:3px double #0b5d3b;padding-bottom:10px;margin-bottom:14px}"
+   + ".kop .logo{display:inline-block;background:#c9971a;color:#fff;font-weight:800;"
+   + "border-radius:50%;width:44px;height:44px;line-height:44px;font-size:15pt}"
+   + ".kop h1{font-size:17pt;color:#073d27;margin:4px 0 0}"
+   + ".kop .motto{font-style:italic;color:#0b5d3b;margin:0}"
+   + "h2{font-size:14pt;color:#073d27;text-align:center;margin:6px 0 10px}"
+   + "table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:10.5pt}"
+   + "th,td{border:1px solid #9db8a4;padding:6px 8px;text-align:left;vertical-align:top;word-break:break-word}"
+   + "th{background:#dff0e2;color:#073d27}tr{page-break-inside:avoid}"
+   + ".nilai{font-size:44pt;font-weight:800;color:#0b5d3b;text-align:center;margin:6px 0}"
+   + ".petunjuk{background:#fff8e1;border:1px solid #d9a400;border-radius:10px;padding:10px 14px;margin-bottom:14px}"
+   + "@media print{.petunjuk{display:none}}"
+   + "</style></head><body>"
+   + "<div class='petunjuk'><b>Cara menyimpan PDF:</b> ketuk tombol di bawah, lalu di Chrome "
+   + "pilih tujuan <b>Simpan sebagai PDF</b> untuk menyimpan file, atau pilih printer untuk langsung print."
+   + "<div style='margin-top:10px'><button onclick='window.print()' "
+   + "style='font-size:15pt;padding:12px 22px;background:#0b5d3b;color:#fff;border:none;"
+   + "border-radius:12px;cursor:pointer'>🖨️ Simpan PDF / Print</button></div></div>"
+   + "<div class='kop'><div class='logo'>SD</div><h1>SD BINA BANGSA 01</h1>"
+   + "<p class='motto'>Excellent &amp; Trustworthy</p></div>"
+   + "<h2>" + esc(judul) + "</h2>" + isiHtml + "</body></html>";
+}
+function bukaPdfHasil(judul, isiHtml){
+  const html = htmlPdfHasil(judul, isiHtml);
+  const w = window.open("", "_blank");
+  if (w && w.document) { w.document.open(); w.document.write(html); w.document.close(); return; }
+  const blob = new Blob([html], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "Hasil-Saya-SD-Bina-Bangsa-01.html";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function identitasPdf(){
+  return "<table><tr><th>Nama Siswa</th><td>" + esc(profil.nama || "") + "</td></tr>"
+   + "<tr><th>Kelas</th><td>" + esc(profil.kelas || "") + "</td></tr>"
+   + "<tr><th>NISN</th><td>" + esc(profil.nisn || "") + "</td></tr>"
+   + "<tr><th>Tanggal</th><td>" + esc(formatTanggal(new Date().toISOString())) + "</td></tr></table>";
+}
+function simpanPdfHasil(paket, hasil){
+  const huruf = ["A","B","C","D"];
+  const baris = paket.butir.map((b, i) => {
+    const d = hasil.detail[i];
+    const pilihan = Array.isArray(b.pilihan) ? b.pilihan : [];
+    const teks = h => {
+      const idx = huruf.indexOf(h);
+      return idx >= 0 && pilihan[idx] != null ? h + ". " + pilihan[idx] : (h || "—");
+    };
+    return "<tr><td>" + (i + 1) + "</td><td>" + esc(b.pertanyaan || "") + "</td><td>"
+      + esc(d.pilihan ? teks(d.pilihan) : "belum dijawab") + "</td><td>"
+      + esc(teks(d.kunci)) + "</td><td>" + (d.benar ? "✅ Benar" : "❌ Salah") + "</td></tr>";
+  }).join("");
+  bukaPdfHasil("Hasil Latihan — " + (paket.judul || "Latihan"),
+    identitasPdf()
+    + (paket.mapel ? "<p><strong>Mata pelajaran:</strong> " + esc(paket.mapel) + "</p>" : "")
+    + "<div class='nilai'>" + hasil.nilai + "</div>"
+    + "<p style='text-align:center'>Benar " + hasil.benar + " dari " + hasil.total + " soal</p>"
+    + "<table><tr><th>No</th><th>Soal</th><th>Jawaban Saya</th><th>Kunci</th><th>Hasil</th></tr>"
+    + baris + "</table>");
+}
+function simpanPdfSemuaHasil(){
+  const riwayat = ambilRiwayat();
+  const terkumpul = ambilTugasTerkumpul();
+  const barisLatihan = riwayat.length ? riwayat.map((r, i) =>
+    "<tr><td>" + (i + 1) + "</td><td>" + esc(r.judul || "Latihan") + "</td><td>"
+    + esc(r.mapel || "") + "</td><td>" + esc(formatTanggal(r.selesaiPada)) + "</td><td>"
+    + esc(r.benar) + "/" + esc(r.total) + "</td><td><strong>" + esc(r.nilai) + "</strong></td></tr>"
+  ).join("") : "<tr><td colspan='6'>Belum ada latihan yang dikerjakan.</td></tr>";
+  const daftarTugas = Object.keys(terkumpul).map(k => terkumpul[k]);
+  const barisTugas = daftarTugas.length ? daftarTugas.map((t, i) =>
+    "<tr><td>" + (i + 1) + "</td><td>" + esc(t.judul || "Tugas") + "</td><td>"
+    + esc(formatTanggal(t.dikumpulkanPada)) + "</td><td>" + esc(t.jawaban || "") + "</td></tr>"
+  ).join("") : "<tr><td colspan='4'>Belum ada tugas yang dikumpulkan.</td></tr>";
+  bukaPdfHasil("Hasil Pekerjaan Saya",
+    identitasPdf()
+    + "<h3>Hasil latihan</h3><table><tr><th>No</th><th>Latihan</th><th>Mata Pelajaran</th>"
+    + "<th>Tanggal</th><th>Benar</th><th>Nilai</th></tr>" + barisLatihan + "</table>"
+    + "<h3>Tugas yang sudah dikumpulkan</h3><table><tr><th>No</th><th>Tugas</th>"
+    + "<th>Dikumpulkan</th><th>Jawaban</th></tr>" + barisTugas + "</table>");
+}
 
 /* ---------- Kirim hasil ke guru ---------- */
 function idHasilStabil(){
@@ -1055,24 +1092,17 @@ function bagikanWhatsApp(){
 }
 $("btn-kirim-beranda").addEventListener("click", unduhHasil);
 $("btn-kirim-nilai").addEventListener("click", unduhHasil);
+$("btn-pdf-nilai").addEventListener("click", simpanPdfSemuaHasil);
 $("btn-salin-kode").addEventListener("click", salinKodeHasil);
 $("btn-wa").addEventListener("click", bagikanWhatsApp);
 
 /* ---------- Mulai ---------- */
 (async function mulai(){
   isiPilihanKelas();
-  const params = new URLSearchParams(location.search);
-  const kelasParam = normalisasiKelas(params.get("kelas") || "");
-  if (DAFTAR_KELAS.includes(kelasParam)) kelasAwalDariUrl = kelasParam;
-
-  let fileId = ekstrakFileId(params.get("paket") || "");
-  if (fileId) { try { localStorage.setItem(KUNCI.paketId, fileId); } catch(e){} }
-  if (!fileId) { try { fileId = localStorage.getItem(KUNCI.paketId) || ""; } catch(e){} }
-  if (!fileId) fileId = PAKET_FILE_ID;
-
-  paketFileId = fileId;
   tampilLogin("", "");
-  if (fileId) muatPaket(fileId, true, true);
+  /* Muat paket terbaru di latar belakang agar tombol Masuk cepat;
+     siswa tidak perlu membuka link khusus apa pun. */
+  muatPaket(true, true);
 })();
 </script>
 </body>

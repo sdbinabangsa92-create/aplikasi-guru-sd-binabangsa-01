@@ -1698,14 +1698,11 @@ function bangunPayloadSiswa(payloadLama,opts){
       kelas:lama},laporan:laporan};
   });
 }
-function linkSiswaKelas(fileId,kelas){
-  return SISWA_URL+"?paket="+encodeURIComponent(fileId)+"&kelas="+encodeURIComponent(kelas);
-}
-function teksWaSiswa(fileId,kelas){
+function teksWaSiswa(kelas){
   return "Assalamualaikum Bapak/Ibu dan anak-anak kelas "+kelas+".\n\n"
    +"Latihan soal dan tugas kelas "+kelas+" sekarang bisa dikerjakan di Aplikasi Siswa SD Bina Bangsa 01:\n"
-   +linkSiswaKelas(fileId,kelas)+"\n\n"
-   +"Cara masuk: cukup ketuk link di atas, lalu isi nama lengkap, kelas "+kelas+", dan NISN anak seperti yang tercatat di data sekolah. Anak tidak perlu mengisi atau menempel link apa pun, dan tidak ada kode kelas. Bila lupa NISN, tanyakan kepada guru kelas.\n\n"
+   +SISWA_URL+"\n\n"
+   +"Cara masuk: buka alamat di atas, lalu isi nama lengkap, kelas "+kelas+", dan NISN anak seperti yang tercatat di data sekolah. Tidak ada link khusus per kelas, tidak ada kode kelas, dan anak tidak perlu menempel link apa pun. Bila lupa NISN, tanyakan kepada guru kelas.\n\n"
    +"Setelah selesai mengerjakan, kirim Kode Hasil / file hasil kepada guru sesuai arahan guru agar nilai dan tugas tercatat. Terima kasih.";
 }
 function salinTeksSiswa(teks,label){
@@ -2010,10 +2007,9 @@ function setSiswaAppMsg(msg,err,laporanHtml){
 }
 function kartuTerbitSiswa(){
   pastikanDB();
-  var kelasList=kelasDiampuSiswa(),fileId=DB.siswaApp.fileId;
+  var kelasList=kelasDiampuSiswa();
   var rows=kelasList.map(function(kelas){
     var r=ringkasanKelasSiswa(kelas);
-    var link=fileId?linkSiswaKelas(fileId,kelas):"";
     return "<tr><td><b>"+esc(kelas)+"</b></td>"
      +"<td>"+r.bisaMasuk+" dari "+r.siswa+" siswa"
      +(r.tanpaNisn?"<br><span class='pill warn'>"+r.tanpaNisn+" belum ada NISN/nama</span>":"")
@@ -2021,23 +2017,17 @@ function kartuTerbitSiswa(){
      +"<td>"+r.paketSiap+" paket siap"
      +(r.paketDilewati?"<br><span class='mut'>"+r.paketDilewati+" dilewati (belum ada pilihan ganda lengkap)</span>":"")+"</td>"
      +"<td>"+r.tugas+" tugas</td>"
-     +"<td>"+(link
-        ?"<span style='word-break:break-all;font-size:.82rem'>"+esc(link)+"</span>"
-         +"<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'>"
-         +"<button class='btn' style='font-size:1rem;padding:12px 18px' onclick=\"salinLinkSiswa('"+kelas+"')\">📋 Salin Link Kelas</button>"
-         +"<button class='btn ghost' style='font-size:1rem;padding:12px 18px' onclick=\"salinWaSiswa('"+kelas+"')\">💬 Salin Teks WA</button></div>"
-        :"<span class='mut'>terbit dulu untuk mendapat link</span>")
-     +"</td></tr>";
+     +"<td><button class='btn ghost' style='font-size:1rem;padding:12px 18px' onclick=\"salinWaSiswa('"+kelas+"')\">💬 Salin Teks WA Kelas "+esc(kelas)+"</button></td></tr>";
   }).join("");
   return '<div class="card"><h3>1. Terbitkan ke Aplikasi Siswa</h3>'
-   +'<p class="mut"><b>Guru yang membagikan link jadi ke siswa:</b> sesudah menerbitkan, ketuk <b>Salin Link Kelas</b> atau <b>Salin Teks WA</b> pada kelas tujuan lalu kirim ke WhatsApp siswa/orang tua. Siswa cukup mengetuk link itu dan masuk dengan nama, kelas, dan NISN — <b>siswa tidak mengisi atau menempel link apa pun</b>.</p>'
+   +'<p class="mut"><b>Satu alamat tetap untuk semua siswa:</b> <b>'+SISWA_URL+'</b>. Sesudah menerbitkan, ketuk <b>Salin Teks WA</b> pada kelas tujuan lalu kirim ke WhatsApp siswa/orang tua. Siswa membuka alamat tetap itu dan masuk dengan nama, kelas, dan NISN — <b>tidak ada link khusus per kelas dan siswa tidak menempel link apa pun</b>. Setiap guru menerbitkan ulang, alamat yang sama langsung memuat soal/tugas terbaru.</p>' 
    +'<p class="mut">Siswa masuk ke Aplikasi Siswa dengan <b>nama lengkap + kelas + NISN</b> seperti di Data Siswa — tidak ada kode kelas dan tidak ada login guru di sana. '
    +'Tombol di bawah menerbitkan paket pilihan ganda lengkap dan tugas kelas yang Anda ampu'
    +(state.role==="Guru Mapel"?" (mata pelajaran "+esc(state.mapel)+"; paket mapel lain di kelas yang sama tidak terhapus)":"")
    +' ke file <b>'+PAKET_SISWA_NAME+'</b> di Drive sekolah. Kelas guru lain yang sudah terbit tidak terhapus.</p>'
    +'<div class="result err" style="display:block"><b>Penting, baca dulu:</b> paket terbit hanya berisi soal latihan/tugas yang diterbitkan (kunci jawaban ikut untuk pembahasan sesudah siswa menjawab) dan hash siswa — daftar nama/NISN siswa, nilai, dan absensi <b>tidak ikut</b>. '
    +'Tetapi NISN bukan kata sandi rahasia: teman yang tahu nama, kelas, dan NISN siswa lain secara teori bisa masuk atas namanya. Karena itu <b>jangan terbitkan ulangan rahasia</b> ke Aplikasi Siswa; terbitkan latihan dan tugas biasa saja, dan periksa hasil yang masuk saat menggabungkannya di bawah.</div>'
-   +'<div class="tblwrap" style="margin-top:12px"><table><thead><tr><th>Kelas</th><th>Siswa bisa masuk</th><th>Paket soal</th><th>Tugas</th><th>Link siswa</th></tr></thead><tbody>'
+   +'<div class="tblwrap" style="margin-top:12px"><table><thead><tr><th>Kelas</th><th>Siswa bisa masuk</th><th>Paket soal</th><th>Tugas</th><th>Teks WA</th></tr></thead><tbody>'
    +(rows||'<tr><td colspan="5">Tidak ada kelas dalam akses Anda.</td></tr>')
    +'</tbody></table></div>'
    +'<p class="mut">Siswa hanya bisa masuk bila nama dan NISN-nya sudah ada di Data Siswa kelas itu. Bila kolom siswa masih 0, isi dulu Data Siswa kelas tersebut, lalu terbitkan lagi. Setiap ada soal/tugas/data siswa baru, ketuk tombol terbitkan lagi agar Aplikasi Siswa terbaru.</p>'
@@ -2284,11 +2274,11 @@ window.terbitkanSiswaApp=function(){
   }).then(function(r){
     siswaAppState.sibuk="";
     if(r.berbagiOk){
-      setSiswaAppMsg("Berhasil diterbitkan ke Aplikasi Siswa. Ketuk Salin Link Kelas atau Salin Teks WA pada kelas tujuan di tabel di atas, lalu kirim ke WhatsApp siswa/orang tua. Siswa cukup mengetuk link itu, tidak mengisi link apa pun.",
+      setSiswaAppMsg("Berhasil diterbitkan ke Aplikasi Siswa. Siswa membuka alamat tetap "+SISWA_URL+" lalu masuk dengan nama, kelas, dan NISN. Ketuk Salin Teks WA pada kelas tujuan di tabel di atas untuk membagikannya ke WhatsApp siswa/orang tua.",
         false,laporanTerbitHtml(r.hasil.laporan));
       toast("Terbit ke Aplikasi Siswa");
     }else{
-      setSiswaAppMsg("File paket sudah tersimpan di Drive, tetapi pengaturan berbagi link gagal ("+r.berbagiErr.message+"), jadi link siswa mungkin belum bisa dibuka. Ketuk Terbitkan lagi untuk mencoba ulang berbaginya.",
+      setSiswaAppMsg("File paket sudah tersimpan di Drive, tetapi pengaturan berbaginya gagal ("+r.berbagiErr.message+"), jadi Aplikasi Siswa mungkin belum bisa memuatnya. Ketuk Terbitkan lagi untuk mencoba ulang.",
         true,laporanTerbitHtml(r.hasil.laporan));
       toast("Paket tersimpan, berbagi link gagal — coba terbitkan lagi");
     }
@@ -2309,7 +2299,7 @@ window.unduhPaketSiswa=function(){
     collectDB();markDirty();
     saveBlob(new Blob([JSON.stringify(hasil.payload,null,2)],{type:"application/json"}),
       PAKET_SISWA_NAME);
-    setSiswaAppMsg("File "+PAKET_SISWA_NAME+" diunduh sebagai cadangan. Untuk siswa bisa membuka link, paket tetap harus diterbitkan ke Drive dari versi web (tombol Terbitkan).",
+    setSiswaAppMsg("File "+PAKET_SISWA_NAME+" diunduh sebagai cadangan. Agar siswa bisa membuka soalnya di alamat tetap Aplikasi Siswa, paket tetap harus diterbitkan ke Drive dari versi web (tombol Terbitkan).",
       false,laporanTerbitHtml(hasil.laporan));
     go("siswaApp");
   }).catch(function(e){
@@ -2318,15 +2308,8 @@ window.unduhPaketSiswa=function(){
     go("siswaApp");
   });
 };
-window.salinLinkSiswa=function(kelas){
-  pastikanDB();
-  if(!DB.siswaApp.fileId){toast("Terbitkan dulu untuk mendapat link siswa");return}
-  salinTeksSiswa(linkSiswaKelas(DB.siswaApp.fileId,kelas),"Link Aplikasi Siswa kelas "+kelas);
-};
 window.salinWaSiswa=function(kelas){
-  pastikanDB();
-  if(!DB.siswaApp.fileId){toast("Terbitkan dulu untuk mendapat link siswa");return}
-  salinTeksSiswa(teksWaSiswa(DB.siswaApp.fileId,kelas),"Teks WA Aplikasi Siswa kelas "+kelas);
+  salinTeksSiswa(teksWaSiswa(kelas),"Teks WA Aplikasi Siswa kelas "+kelas);
 };
 
 /* ---------- aksi gabungkan hasil ---------- */
@@ -2581,7 +2564,7 @@ window.__siswaAppTest={hashSiswa:hashSiswa,teksHashSiswa:teksHashSiswa,
   bangunPayloadSiswa:bangunPayloadSiswa,parseTeksSoalGambar:parseTeksSoalGambar,
   gabungkanHasilSiswa:gabungkanHasilSiswa,buatPratinjauHasil:buatPratinjauHasil,
   decodeKodeHasil:decodeKodeHasil,butirPGLengkap:butirPGLengkap,
-  idTugasSiswa:idTugasSiswa,linkSiswaKelas:linkSiswaKelas,
+  idTugasSiswa:idTugasSiswa,teksWaSiswa:teksWaSiswa,
   pastikanSiswaAppDB:pastikanSiswaAppDB,emptyDB:emptyDB,
   applyDB:applyDB,collectDB:collectDB};
 window.__waliTest={migrasiNilaiLama:migrasiNilaiLama,snapshotAnak:snapshotAnak,
@@ -2591,6 +2574,200 @@ window.__waliTest={migrasiNilaiLama:migrasiNilaiLama,snapshotAnak:snapshotAnak,
   tambahMapelNilai:tambahMapelNilai,ubahNamaMapelNilai:ubahNamaMapelNilai,hapusMapelNilai:hapusMapelNilai,
   mapelNilaiUntuk:mapelNilaiUntuk,semuaMapelNilai:semuaMapelNilai,daftarMapelWali:daftarMapelWali,
   setWaliData:function(d){waliData=d},nilaiAnakPerMapel:nilaiAnakPerMapel};
+
+/* ===== SIMPAN PDF / PRINT LAPORAN =====
+   Semua laporan dibuka sebagai jendela print dengan kop SD Bina
+   Bangsa 01. Di Chrome HP pilih tujuan "Simpan sebagai PDF" untuk
+   menyimpan file PDF, atau pilih printer untuk langsung print. */
+function tanggalIndoPdf(d){
+  d=d||new Date();
+  return d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
+}
+function tabelPdf(rows){
+  if(!rows||!rows.length)return "<p>Belum ada data.</p>";
+  return "<table>"+rows.map(function(r,i){
+    return "<tr>"+(r||[]).map(function(c){
+      return (i===0?"<th>":"<td>")+esc(c==null?"":c).replace(/\n/g,"<br>")+(i===0?"</th>":"</td>");
+    }).join("")+"</tr>";
+  }).join("")+"</table>";
+}
+function htmlPdfLaporan(judul,sections,meta){
+  var isi=(sections||[]).map(function(sec){
+    return (sec.h?"<h3>"+esc(sec.h)+"</h3>":"")
+      +(sec.p||[]).map(function(t){
+        return "<p>"+esc(t).replace(/\n/g,"<br>")+"</p>"}).join("")
+      +(sec.table?tabelPdf(sec.table):"");
+  }).join("");
+  return "<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'>"
+   +"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+   +"<title>"+esc(judul)+" — SD Bina Bangsa 01</title><style>"
+   +"@page{size:A4;margin:16mm 14mm 18mm;"
+   +"@bottom-center{content:'SD Bina Bangsa 01 — Halaman ' counter(page) ' dari ' counter(pages);"
+   +"font-family:Arial,sans-serif;font-size:9pt;color:#5c7263}}"
+   +"body{font-family:Arial,Helvetica,sans-serif;color:#17301f;font-size:11pt;line-height:1.45;margin:0}"
+   +".kop{text-align:center;border-bottom:3px double #0b5d3b;padding-bottom:10px;margin-bottom:14px}"
+   +".kop .logo{display:inline-block;background:#c9971a;color:#fff;font-weight:800;"
+   +"border-radius:50%;width:44px;height:44px;line-height:44px;font-size:15pt}"
+   +".kop h1{font-size:17pt;color:#073d27;margin:4px 0 0;letter-spacing:.4px}"
+   +".kop .motto{font-style:italic;color:#0b5d3b;margin:0}"
+   +"h2{font-size:14pt;color:#073d27;text-align:center;margin:6px 0 2px}"
+   +".meta{text-align:center;color:#5c7263;font-size:10pt;margin:0 0 14px}"
+   +"h3{font-size:12pt;color:#073d27;margin:16px 0 6px;page-break-after:avoid}"
+   +"p{margin:4px 0}"
+   +"table{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:10pt}"
+   +"th,td{border:1px solid #9db8a4;padding:5px 7px;text-align:left;vertical-align:top;word-break:break-word}"
+   +"th{background:#dff0e2;color:#073d27}"
+   +"tr{page-break-inside:avoid}thead{display:table-header-group}"
+   +".ttd{margin-top:34px;text-align:right;page-break-inside:avoid}"
+   +".ttd .ruang{height:64px}"
+   +".petunjuk{background:#fff8e1;border:1px solid #d9a400;border-radius:10px;"
+   +"padding:10px 14px;margin-bottom:14px;font-size:10.5pt}"
+   +"@media print{.petunjuk{display:none}}"
+   +"</style></head><body>"
+   +"<div class='petunjuk'><b>Cara menyimpan PDF:</b> ketuk tombol "
+   +"<b>Simpan PDF / Print</b> di bawah, lalu di Chrome pilih tujuan "
+   +"<b>Simpan sebagai PDF</b> untuk menyimpan file, atau pilih printer "
+   +"untuk langsung print. Kotak petunjuk ini tidak ikut tercetak."
+   +"<div style='margin-top:10px'><button onclick='window.print()' "
+   +"style='font-size:15pt;padding:12px 22px;background:#0b5d3b;color:#fff;"
+   +"border:none;border-radius:12px;cursor:pointer'>🖨️ Simpan PDF / Print</button></div></div>"
+   +"<div class='kop'><div class='logo'>SD</div>"
+   +"<h1>SD BINA BANGSA 01</h1><p class='motto'>Excellent &amp; Trustworthy</p></div>"
+   +"<h2>"+esc(judul)+"</h2>"
+   +"<p class='meta'>"+esc(meta||"")+"</p>"
+   +isi
+   +"<div class='ttd'><p>"+tanggalIndoPdf()+"</p><p>Guru Kelas / Guru Mata Pelajaran,</p>"
+   +"<div class='ruang'></div><p>( …………………………………… )</p></div>"
+   +"</body></html>";
+}
+function bukaPdfLaporan(judul,sections){
+  var meta=scopeText()+" • "+tanggalIndoPdf()
+    +(state.email?" • "+state.email:"");
+  var html=htmlPdfLaporan(judul,sections,meta);
+  var w=window.open("","_blank");
+  if(w&&w.document){
+    w.document.open();w.document.write(html);w.document.close();
+    toast("Laporan PDF dibuka — pilih Simpan sebagai PDF atau printer");
+    return;
+  }
+  /* popup diblokir: unduh file HTML yang bisa dibuka lalu diprint */
+  saveBlob(new Blob([html],{type:"text/html"}),
+    judul.replace(/[^A-Za-z0-9]+/g,"-")+"-"+stamp()+".html");
+  toast("Popup diblokir browser — laporan diunduh, buka file-nya lalu print/simpan PDF");
+}
+function datasetHasilSiswaPdf(){
+  pastikanDB();
+  var kelasList=kelasDiampuSiswa();
+  var latihanRows=[["No","Nama Siswa","Kelas","NISN","Mata Pelajaran","Latihan","Tanggal","Nilai"]];
+  var n=0;
+  DB.nilaiPertemuan.filter(function(p){
+      return p.jenis==="Latihan Aplikasi Siswa"
+        &&(fullAccess()||kelasList.indexOf(p.kelas)>=0);})
+   .forEach(function(p){
+     Object.keys(p.nilai||{}).forEach(function(nisn){
+       var s=siswa.find(function(x){return x.nisn===nisn});
+       latihanRows.push([++n,s?s.nama:"",p.kelas,nisn,p.mapel,p.materi||"",
+         p.tanggal||"",p.nilai[nisn]]);
+     });
+   });
+  if(n===0)latihanRows.push(["","Belum ada hasil latihan Aplikasi Siswa yang digabungkan","","","","","",""]);
+  var tugasRows=[["No","Nama Siswa","Kelas","NISN","Tugas","Dikumpulkan","Jawaban"]];
+  var daftar=(DB.tugasPengumpulan||[]).filter(function(t){
+    return fullAccess()||kelasList.indexOf(t.kelas)>=0;});
+  daftar.forEach(function(t,i){
+    tugasRows.push([i+1,t.nama||"",t.kelas||"",t.nisn||"",t.judul||"",
+      String(t.dikumpulkanPada||"").slice(0,10),t.jawaban||""]);
+  });
+  if(!daftar.length)tugasRows.push(["","Belum ada pengumpulan tugas yang digabungkan","","","","",""]);
+  return {title:"Hasil Pekerjaan Siswa — Aplikasi Siswa",
+    sections:[
+      {h:"Nilai latihan Aplikasi Siswa per siswa",table:latihanRows},
+      {h:"Pengumpulan tugas siswa",table:tugasRows}]};
+}
+function datasetAbsenRiwayatPdf(){
+  pastikanDB();
+  var ket={H:"Hadir",S:"Sakit",I:"Izin",A:"Alpa"};
+  var kelasList=kelasDiampuSiswa();
+  var rows=[["Tanggal","Nama Siswa","Kelas","NISN","Kehadiran"]];
+  (DB.absenRiwayat||[])
+   .filter(function(a){return fullAccess()||kelasList.indexOf(a.kelas)>=0;})
+   .slice().sort(function(a,b){
+     return String(a.tanggal).localeCompare(String(b.tanggal))
+       ||String(a.kelas).localeCompare(String(b.kelas));})
+   .forEach(function(a){
+     var s=siswa.find(function(x){return x.nisn===a.nisn});
+     rows.push([a.tanggal||"",s?s.nama:"",a.kelas||"",a.nisn||"",
+       ket[a.status]||a.status||""]);
+   });
+  var dasar=buildDataset("absen");
+  var sections=dasar.sections.slice();
+  if(rows.length>1)sections.push({h:"Riwayat absensi tercatat",table:rows});
+  return {title:"Absen Kelas",sections:sections};
+}
+window.simpanPdfLaporan=function(key){
+  try{
+    var d;
+    if(key==="hasilSiswa")d=datasetHasilSiswaPdf();
+    else if(key==="absen")d=datasetAbsenRiwayatPdf();
+    else d=buildDataset(key);
+    bukaPdfLaporan(d.title,d.sections);
+  }catch(e){toast("Gagal membuat laporan PDF: "+e.message)}
+};
+/* Tombol Simpan PDF besar di titik tindakan tiap menu laporan.
+   Dibungkus di go() agar semua menu yang sudah ada kebagian tanpa
+   mengubah satu per satu tampilannya. */
+var PDF_MENU={
+  dashboard:"dashboard",siswa:"siswa",absen:"absen",jurnal:"jurnal",
+  catatan:"catatan",les:"les",nilai:"nilai",remedial:"remedial",
+  tugas:"tugas",soal:"soal",agenda:"agenda",ortu:"ortu",cepat:"cepat",
+  rekap:"rekap",surat:"surat",inventaris:"inventaris",
+  pengumuman:"pengumuman",tujuan:"tujuan",profil:"profil",
+  siswaApp:"hasilSiswa"
+};
+var PDF_LABEL={
+  hasilSiswa:"Hasil Pekerjaan Siswa",absen:"Absen Kelas",
+  jurnal:"Jurnal Kelas",les:"Jurnal Les Membaca",nilai:"Nilai Siswa",
+  rekap:"Rekap per Semester",catatan:"Catatan Siswa",
+  remedial:"Daftar Remedial"
+};
+function sisipkanTombolPdf(view){
+  var key=PDF_MENU[view];
+  if(view==="unduh")key="__semua__";
+  if(!key)return;
+  var main=$("main");
+  if(!main||document.getElementById("pdfBar"))return;
+  var label=PDF_LABEL[key]||"Laporan Ini";
+  var bar=document.createElement("div");
+  bar.id="pdfBar";bar.className="card";
+  bar.style.cssText="display:flex;gap:10px;flex-wrap:wrap;align-items:center";
+  if(key==="__semua__"){
+    bar.innerHTML="<div style='width:100%'><b style='font-size:1.05rem'>🖨️ Simpan PDF / Print Laporan</b>"
+      +"<p class='mut'>Semua laporan di bawah bisa disimpan sebagai PDF siap print. "
+      +"Di Chrome pilih <b>Simpan sebagai PDF</b> untuk menyimpan file, atau pilih printer.</p>"
+      +"<div style='display:flex;gap:8px;flex-wrap:wrap'>"
+      +"<button class='btn' style='padding:12px 16px' onclick=\"simpanPdfLaporan('hasilSiswa')\">PDF Hasil Pekerjaan Siswa</button>"
+      +DL_LIST.map(function(it){
+          return "<button class='btn ghost' style='padding:12px 16px' "
+            +"onclick=\"simpanPdfLaporan('"+it[0]+"')\">PDF "+esc(it[1])+"</button>";}).join("")
+      +"</div></div>";
+  }else{
+    bar.innerHTML="<button class='btn' style='font-size:1.05rem;padding:13px 20px' "
+      +"onclick=\"simpanPdfLaporan('"+key+"')\">🖨️ Simpan PDF — "+esc(label)+"</button>"
+      +"<span class='mut'>Dibuka siap print; di Chrome pilih <b>Simpan sebagai PDF</b> "
+      +"untuk menyimpan file, atau pilih printer.</span>";
+  }
+  var kepala=main.querySelector(".head, .page-head, h2, h1");
+  if(kepala&&kepala.parentNode===main)main.insertBefore(bar,kepala.nextSibling);
+  else main.insertBefore(bar,main.firstChild);
+}
+var goAsliPdf=go;
+go=function(v){
+  goAsliPdf(v);
+  try{sisipkanTombolPdf(v)}catch(e){}
+};
+window.__pdfTest={htmlPdfLaporan:htmlPdfLaporan,
+  datasetHasilSiswaPdf:datasetHasilSiswaPdf,
+  datasetAbsenRiwayatPdf:datasetAbsenRiwayatPdf};
 
 /* ---------- inisialisasi tampilan login ---------- */
 function init(){
