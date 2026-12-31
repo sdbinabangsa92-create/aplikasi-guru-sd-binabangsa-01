@@ -155,45 +155,46 @@
 <main class="bungkus">
 
   <!-- Memuat -->
-  <section id="layar-memuat" class="memuat">
+  <section id="layar-memuat" class="memuat sembunyi">
     <div class="putar" aria-hidden="true"></div>
     <div id="teks-memuat">Memuat…</div>
   </section>
 
-  <!-- Belum ada link paket / gagal memuat paket -->
+  <!-- Latihan belum diterbitkan / paket belum bisa dimuat -->
   <section id="layar-paket" class="sembunyi">
-    <div class="kartu">
-      <h3 id="judul-paket">Minta Link dari Gurumu</h3>
+    <div class="kartu tengah">
+      <h3 id="judul-paket" style="font-size:22px">Latihan Belum Diterbitkan</h3>
       <div id="pesan-paket"></div>
-      <p>Aplikasi ini membuka latihan dan tugas dari link yang dibagikan gurumu.
-         Buka link dari guru, atau minta bantuan guru/orang tua menempelkan link paket di bawah ini.</p>
-      <label for="input-paket">Link atau ID paket dari guru</label>
-      <input type="text" id="input-paket" placeholder="Tempel link paket di sini" autocomplete="off">
-      <button class="tombol" id="btn-simpan-paket" type="button">Simpan &amp; Muat Paket</button>
-      <button class="tombol garis sembunyi" id="btn-coba-lagi-paket" type="button">Coba Lagi</button>
-      <p class="kecil">Belum ada latihan/tugas dari guru untuk kelasmu sampai paket dari guru dimuat.</p>
+      <p id="teks-paket">Latihan dari gurumu belum diterbitkan. Minta gurumu menerbitkannya dulu ya.</p>
+      <button class="tombol" id="btn-kembali-login" type="button">Kembali</button>
+      <div>
+        <button class="tautan-kecil" id="btn-bantuan-paket" type="button">Dibantu guru/orang tua: tempel link di sini</button>
+      </div>
+      <div id="bantuan-paket" class="sembunyi" style="text-align:left">
+        <label for="input-paket">Link dari guru</label>
+        <input type="text" id="input-paket" placeholder="Tempel link dari guru" autocomplete="off">
+        <button class="tombol garis" id="btn-simpan-paket" type="button">Muat</button>
+        <button class="tombol garis sembunyi" id="btn-coba-lagi-paket" type="button">Coba Lagi</button>
+      </div>
     </div>
   </section>
 
   <!-- Login siswa -->
-  <section id="layar-login" class="sembunyi">
+  <section id="layar-login">
     <div class="kartu">
-      <h3 class="tengah" style="font-size:22px">Halo! Masuk Dulu, Ya</h3>
-      <p class="tengah">Tulis nama, kelas, dan NISN kamu.</p>
+      <h3 class="tengah" style="font-size:24px">Aplikasi Siswa</h3>
       <div id="pesan-login"></div>
       <form id="form-login">
-        <label for="input-nama">Nama lengkap</label>
-        <input type="text" id="input-nama" placeholder="Contoh: Alya Putri" autocomplete="name">
+        <label for="input-nama">Nama Siswa</label>
+        <input type="text" id="input-nama" placeholder="Nama lengkap" autocomplete="name">
         <label for="input-kelas">Kelas</label>
         <select id="input-kelas"></select>
         <label for="input-nisn">NISN</label>
-        <input type="tel" id="input-nisn" placeholder="Nomor NISN kamu" inputmode="numeric" autocomplete="off">
-        <button class="tombol emas" id="btn-masuk" type="submit" style="font-size:20px">Masuk</button>
+        <input type="tel" id="input-nisn" placeholder="Nomor NISN" inputmode="numeric" autocomplete="off">
+        <button class="tombol emas" id="btn-masuk" type="submit" style="font-size:22px">Masuk</button>
       </form>
-      <p class="kecil">Masuk memakai data siswa dari guru. Bila nama/NISN belum terdaftar di
-         Aplikasi Guru, minta guru memeriksa Data Siswa kelasmu. Tulis nama persis seperti di data sekolah.</p>
       <div class="tengah">
-        <button class="tautan-kecil" id="btn-ganti-paket-login" type="button">Ganti link paket (dibantu guru/orang tua)</button>
+        <button class="tautan-kecil" id="btn-ganti-paket-login" type="button">Dibantu guru/orang tua: tempel link di sini</button>
       </div>
     </div>
   </section>
@@ -270,7 +271,7 @@
         <p><strong>NISN:</strong> <span id="profil-nisn"></span></p>
         <button class="tombol garis" type="button" id="btn-ganti-profil">✏️ Ganti Nama / Kelas / NISN</button>
         <button class="tombol terang" type="button" id="btn-muat-ulang">🔄 Muat Ulang Paket dari Guru</button>
-        <button class="tombol garis" type="button" id="btn-ganti-paket-profil">🔗 Ganti Link Paket</button>
+        <button class="tombol garis" type="button" id="btn-ganti-paket-profil">🔗 Bantuan Guru/Orang Tua</button>
         <button class="tombol merah" type="button" id="btn-keluar">Keluar</button>
       </div>
       <p class="kecil tengah">Aplikasi Siswa SD Bina Bangsa 01<br><em>Excellent &amp; Trustworthy</em></p>
@@ -493,9 +494,11 @@ async function unduhPaket(fileId){
   return data;
 }
 
-async function muatPaket(fileId, dariCacheBoleh){
-  tampilLayar("memuat");
-  $("teks-memuat").textContent = "Memuat latihan dan tugas dari guru…";
+async function muatPaket(fileId, dariCacheBoleh, diam){
+  if (!diam) {
+    tampilLayar("memuat");
+    $("teks-memuat").textContent = "Memuat latihan dan tugas dari guru…";
+  }
   try {
     paketData = await unduhPaket(fileId);
     paketFileId = fileId;
@@ -516,29 +519,35 @@ async function muatPaket(fileId, dariCacheBoleh){
 
 function tampilLayarPaket(pesanSalah, fileIdIsi){
   tampilLayar("paket");
-  $("judul-paket").textContent = pesanSalah ? "Paket Belum Bisa Dimuat" : "Minta Link dari Gurumu";
-  tampilPesan($("pesan-paket"), "salah", pesanSalah || "");
+  $("judul-paket").textContent = "Latihan Belum Diterbitkan";
+  $("teks-paket").textContent =
+    "Latihan dari gurumu belum diterbitkan. Minta gurumu menerbitkannya dulu ya.";
+  tampilPesan($("pesan-paket"), "", "");
   if (fileIdIsi) $("input-paket").value = fileIdIsi;
   $("btn-coba-lagi-paket").classList.toggle("sembunyi", !fileIdIsi);
+  $("bantuan-paket").classList.add("sembunyi");
 }
+$("btn-kembali-login").addEventListener("click", () => tampilLogin("", ""));
+$("btn-bantuan-paket").addEventListener("click", () =>
+  $("bantuan-paket").classList.toggle("sembunyi"));
 
 $("btn-simpan-paket").addEventListener("click", async () => {
   const id = ekstrakFileId($("input-paket").value);
   if (!id) {
     tampilPesan($("pesan-paket"), "salah",
-      "Link paket belum terbaca. Tempel link lengkap dari guru, lalu coba lagi.");
+      "Link belum terbaca. Tempel link lengkap dari guru, lalu coba lagi.");
     return;
   }
   const hasil = await muatPaket(id, false);
   if (hasil.ok) sesudahPaketDimuat(hasil);
-  else tampilLayarPaket(hasil.pesan + " Periksa koneksi internet, lalu coba lagi.", id);
+  else tampilLayarPaket("", id);
 });
 $("btn-coba-lagi-paket").addEventListener("click", async () => {
   const id = ekstrakFileId($("input-paket").value) || paketFileId;
   if (!id) { tampilLayarPaket("", ""); return; }
   const hasil = await muatPaket(id, true);
   if (hasil.ok) sesudahPaketDimuat(hasil);
-  else tampilLayarPaket(hasil.pesan + " Periksa koneksi internet, lalu coba lagi.", id);
+  else tampilLayarPaket("", id);
 });
 
 /* ---------- Login siswa ---------- */
@@ -577,11 +586,21 @@ $("form-login").addEventListener("submit", async (ev) => {
       "Browser ini belum bisa memeriksa data siswa. Buka aplikasi lewat link resmi dari guru di Chrome, ya.");
     return;
   }
+  if (!paketData) {
+    let fileId = paketFileId;
+    if (!fileId) { try { fileId = localStorage.getItem(KUNCI.paketId) || ""; } catch(e){} }
+    if (fileId) {
+      const btnMuat = $("btn-masuk");
+      btnMuat.disabled = true; btnMuat.textContent = "Memeriksa…";
+      const hasilMuat = await muatPaket(fileId, true, true);
+      btnMuat.disabled = false; btnMuat.textContent = "Masuk";
+      if (!hasilMuat.ok) { tampilLayarPaket("", fileId); return; }
+    }
+  }
   const dataKelas = paketData && paketData.kelas ? paketData.kelas[kelas] : null;
   if (!dataKelas || !dataKelas.garamKelas ||
       !Array.isArray(dataKelas.siswaHash) || !dataKelas.siswaHash.length) {
-    tampilPesan($("pesan-login"), "info",
-      "Guru belum menerbitkan data kelas " + kelas + ". Hubungi gurumu, ya.");
+    tampilLayarPaket("", paketFileId);
     return;
   }
   const btn = $("btn-masuk");
@@ -608,24 +627,7 @@ $("form-login").addEventListener("submit", async (ev) => {
 $("btn-ganti-paket-login").addEventListener("click", () => tampilLayarPaket("", paketFileId));
 
 async function sesudahPaketDimuat(hasilMuat){
-  const catatan = hasilMuat.dariCache
-    ? "Koneksi bermasalah, jadi memakai paket terakhir yang tersimpan di HP ini. Muat ulang dari Profil bila internet sudah bagus."
-    : "";
-  /* Masuk otomatis hanya bila sesi terverifikasi masih ada dan cocok dengan paket ini. */
-  const sesi = bacaJSON(KUNCI.sesi, null);
-  if (profil && sesi && sesi.fileId === paketFileId &&
-      normalisasiKelas(sesi.kelas) === normalisasiKelas(profil.kelas) &&
-      normalisasiNisn(sesi.nisn) === normalisasiNisn(profil.nisn)) {
-    const dataKelas = paketData.kelas[normalisasiKelas(profil.kelas)];
-    try {
-      if (dataKelas && await verifikasiSiswa(profil.nisn, profil.nama, profil.kelas, dataKelas)) {
-        masukAplikasi(catatan);
-        return;
-      }
-    } catch(e){ /* lanjut ke layar login */ }
-    try { localStorage.removeItem(KUNCI.sesi); } catch(e){}
-  }
-  tampilLogin(catatan, "info");
+  tampilLogin("", "");
 }
 
 /* ---------- Navigasi tab ---------- */
@@ -979,8 +981,8 @@ $("btn-keluar").addEventListener("click", () =>
 $("btn-ganti-paket-profil").addEventListener("click", () => tampilLayarPaket("", paketFileId));
 $("btn-muat-ulang").addEventListener("click", async () => {
   const hasil = await muatPaket(paketFileId, true);
-  if (hasil.ok) sesudahPaketDimuat(hasil);
-  else tampilLayarPaket(hasil.pesan + " Periksa koneksi internet, lalu coba lagi.", paketFileId);
+  if (hasil.ok) masukAplikasi("Latihan dan tugas terbaru dari guru sudah dimuat.");
+  else tampilLayarPaket("", paketFileId);
 });
 
 /* ---------- Kirim hasil ke guru ---------- */
@@ -1068,10 +1070,9 @@ $("btn-wa").addEventListener("click", bagikanWhatsApp);
   if (!fileId) { try { fileId = localStorage.getItem(KUNCI.paketId) || ""; } catch(e){} }
   if (!fileId) fileId = PAKET_FILE_ID;
 
-  if (!fileId) { tampilLayarPaket("", ""); return; }
-  const hasil = await muatPaket(fileId, true);
-  if (hasil.ok) sesudahPaketDimuat(hasil);
-  else tampilLayarPaket(hasil.pesan + " Periksa koneksi internet, lalu coba lagi.", fileId);
+  paketFileId = fileId;
+  tampilLogin("", "");
+  if (fileId) muatPaket(fileId, true, true);
 })();
 </script>
 </body>

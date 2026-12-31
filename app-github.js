@@ -1705,7 +1705,7 @@ function teksWaSiswa(fileId,kelas){
   return "Assalamualaikum Bapak/Ibu dan anak-anak kelas "+kelas+".\n\n"
    +"Latihan soal dan tugas kelas "+kelas+" sekarang bisa dikerjakan di Aplikasi Siswa SD Bina Bangsa 01:\n"
    +linkSiswaKelas(fileId,kelas)+"\n\n"
-   +"Cara masuk: buka link di Chrome, lalu isi nama lengkap, kelas "+kelas+", dan NISN anak seperti yang tercatat di data sekolah. Tidak ada kode kelas. Bila lupa NISN, tanyakan kepada guru kelas.\n\n"
+   +"Cara masuk: cukup ketuk link di atas, lalu isi nama lengkap, kelas "+kelas+", dan NISN anak seperti yang tercatat di data sekolah. Anak tidak perlu mengisi atau menempel link apa pun, dan tidak ada kode kelas. Bila lupa NISN, tanyakan kepada guru kelas.\n\n"
    +"Setelah selesai mengerjakan, kirim Kode Hasil / file hasil kepada guru sesuai arahan guru agar nilai dan tugas tercatat. Terima kasih.";
 }
 function salinTeksSiswa(teks,label){
@@ -2023,13 +2023,14 @@ function kartuTerbitSiswa(){
      +"<td>"+r.tugas+" tugas</td>"
      +"<td>"+(link
         ?"<span style='word-break:break-all;font-size:.82rem'>"+esc(link)+"</span>"
-         +"<div style='display:flex;gap:6px;flex-wrap:wrap;margin-top:6px'>"
-         +"<button class='btn small' onclick=\"salinLinkSiswa('"+kelas+"')\">Salin Link</button>"
-         +"<button class='btn small ghost' onclick=\"salinWaSiswa('"+kelas+"')\">Salin Teks WA</button></div>"
+         +"<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'>"
+         +"<button class='btn' style='font-size:1rem;padding:12px 18px' onclick=\"salinLinkSiswa('"+kelas+"')\">📋 Salin Link Kelas</button>"
+         +"<button class='btn ghost' style='font-size:1rem;padding:12px 18px' onclick=\"salinWaSiswa('"+kelas+"')\">💬 Salin Teks WA</button></div>"
         :"<span class='mut'>terbit dulu untuk mendapat link</span>")
      +"</td></tr>";
   }).join("");
   return '<div class="card"><h3>1. Terbitkan ke Aplikasi Siswa</h3>'
+   +'<p class="mut"><b>Guru yang membagikan link jadi ke siswa:</b> sesudah menerbitkan, ketuk <b>Salin Link Kelas</b> atau <b>Salin Teks WA</b> pada kelas tujuan lalu kirim ke WhatsApp siswa/orang tua. Siswa cukup mengetuk link itu dan masuk dengan nama, kelas, dan NISN — <b>siswa tidak mengisi atau menempel link apa pun</b>.</p>'
    +'<p class="mut">Siswa masuk ke Aplikasi Siswa dengan <b>nama lengkap + kelas + NISN</b> seperti di Data Siswa — tidak ada kode kelas dan tidak ada login guru di sana. '
    +'Tombol di bawah menerbitkan paket pilihan ganda lengkap dan tugas kelas yang Anda ampu'
    +(state.role==="Guru Mapel"?" (mata pelajaran "+esc(state.mapel)+"; paket mapel lain di kelas yang sama tidak terhapus)":"")
@@ -2042,7 +2043,7 @@ function kartuTerbitSiswa(){
    +'<p class="mut">Siswa hanya bisa masuk bila nama dan NISN-nya sudah ada di Data Siswa kelas itu. Bila kolom siswa masih 0, isi dulu Data Siswa kelas tersebut, lalu terbitkan lagi. Setiap ada soal/tugas/data siswa baru, ketuk tombol terbitkan lagi agar Aplikasi Siswa terbaru.</p>'
    +(mode!=="drive"
      ?'<p class="mut"><b>Mode lokal/APK:</b> penerbitan langsung ke Drive hanya bisa dari versi web yang masuk dengan Google. Di sini Anda bisa mengunduh file paketnya sebagai cadangan.</p>':"")
-   +'<button class="btn" onclick="terbitkanSiswaApp()"'+(siswaAppState.sibuk==="terbit"?" disabled":"")+'>'
+   +'<button class="btn" style="font-size:1.1rem;padding:14px 22px" onclick="terbitkanSiswaApp()"'+(siswaAppState.sibuk==="terbit"?" disabled":"")+'>'
    +(siswaAppState.sibuk==="terbit"?"Menerbitkan…":"🚀 Terbitkan ke Aplikasi Siswa")+'</button>'
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
    +'<button class="btn ghost" onclick="unduhPaketSiswa()">Unduh '+PAKET_SISWA_NAME+' (cadangan)</button>'
@@ -2283,7 +2284,7 @@ window.terbitkanSiswaApp=function(){
   }).then(function(r){
     siswaAppState.sibuk="";
     if(r.berbagiOk){
-      setSiswaAppMsg("Berhasil diterbitkan ke Aplikasi Siswa. Salin link / teks WA per kelas pada tabel di atas dan kirim ke siswa/orang tua.",
+      setSiswaAppMsg("Berhasil diterbitkan ke Aplikasi Siswa. Ketuk Salin Link Kelas atau Salin Teks WA pada kelas tujuan di tabel di atas, lalu kirim ke WhatsApp siswa/orang tua. Siswa cukup mengetuk link itu, tidak mengisi link apa pun.",
         false,laporanTerbitHtml(r.hasil.laporan));
       toast("Terbit ke Aplikasi Siswa");
     }else{
