@@ -153,13 +153,14 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
   </div>
   <div id="mapelWrap" style="display:none">
    <label class="f" for="mapel">Mata pelajaran</label>
-   <select id="mapel"><option>Matematika</option><option>Bahasa Indonesia</option><option>IPAS</option><option>Pendidikan Pancasila</option><option>Pendidikan Agama dan Budi Pekerti</option><option>Bahasa Inggris</option><option>PJOK</option><option>Seni Budaya</option><option>Koding dan Kecerdasan Artifisial</option></select>
+   <select id="mapel"><option value="" selected>Pilih mata pelajaran</option><option>Matematika</option><option>Bahasa Indonesia</option><option>IPAS</option><option>Pendidikan Pancasila</option><option>Pendidikan Agama dan Budi Pekerti</option><option>Bahasa Inggris</option><option>PJOK</option><option>Seni Budaya</option><option>Koding dan Kecerdasan Artifisial</option></select>
   </div>
 
    <div id="rombelChecksWrap" style="display:none">
     <label class="f">Rombel yang diajar (centang semua)</label>
     <div id="rombelChecks"></div>
    </div>
+   <div id="roleErr" class="note" style="display:none;background:#fdecec;border-color:#f3b8b8;color:#8a1f1f"></div>
    <button class="btn" id="submitRoleBtn" type="button">Simpan &amp; Masuk Aplikasi</button>
    <div class="note"><b>Guru Kelas</b> mengakses rombel yang diampu, <b>Guru Mapel</b> mengakses mata pelajarannya, sedangkan <b>TU</b> dan <b>Kepala Sekolah</b> mengakses semua aplikasi. Semua peran langsung aktif setelah disimpan.</div>
   </div>
@@ -1045,12 +1046,14 @@ function dlTujuanSemuaExcel(){
 }
 
 /* login */
-document.getElementById("rombel").innerHTML=KELAS.map(function(k){return "<option"+(k===state.rombel?" selected":"")+">"+k+"</option>"}).join("");
+document.getElementById("rombel").innerHTML='<option value="" selected>Pilih rombel yang diampu</option>'+KELAS.map(function(k){return "<option>"+k+"</option>"}).join("");
 document.querySelectorAll(".role").forEach(function(b){b.onclick=function(){
  document.querySelectorAll(".role").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");
  state.role=b.dataset.role;
- document.getElementById("rombelWrap").style.display=(state.role==="Guru Kelas"||state.role==="Guru Mapel")?"":"none";
+ document.getElementById("rombelWrap").style.display=state.role==="Guru Kelas"?"":"none";
  document.getElementById("mapelWrap").style.display=state.role==="Guru Mapel"?"":"none";
+ document.getElementById("rombelChecksWrap").style.display=state.role==="Guru Mapel"?"":"none";
+ var re=document.getElementById("roleErr");if(re)re.style.display="none";
 }});
 document.getElementById("logoutBtn").onclick=function(){document.getElementById("app").style.display="none";document.getElementById("login").style.display="grid"};
 var side=document.getElementById("side"),scrim=document.getElementById("scrim");

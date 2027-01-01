@@ -220,6 +220,18 @@ function showRoleForm(){
   $("googleBox").style.display="none";$("roleBox").style.display="block";
   $("roleEmail").textContent=me.email;
   if($("firstNote"))$("firstNote").style.display="block";
+  /* Kelas/mapel tidak diisi otomatis: guru memilih sendiri dari kosong,
+     supaya tidak terkunci kelas yang salah (mis. 4A). */
+  state.role="Guru Kelas";
+  document.querySelectorAll(".role").forEach(function(b){
+    b.classList.toggle("sel",b.dataset.role==="Guru Kelas")});
+  if($("rombel"))$("rombel").value="";
+  if($("mapel"))$("mapel").value="";
+  document.querySelectorAll(".rombelCheck").forEach(function(c){c.checked=false});
+  if($("rombelWrap"))$("rombelWrap").style.display="";
+  if($("mapelWrap"))$("mapelWrap").style.display="none";
+  if($("rombelChecksWrap"))$("rombelChecksWrap").style.display="none";
+  if($("roleErr"))$("roleErr").style.display="none";
 }
 function showWaiting(){
   $("googleBox").style.display="none";$("roleBox").style.display="none";$("waitingBox").style.display="block";
@@ -235,9 +247,27 @@ function afterLogin(){
 window.submitRole=function(){
   var role=state.role;
   var rombelList=[];
-  if(role==="Guru Kelas")rombelList=[$("rombel").value];
-  if(role==="Guru Mapel"){rombelList=Array.prototype.slice.call(document.querySelectorAll(".rombelCheck:checked")).map(function(c){return c.value});
-    if(!rombelList.length)rombelList=[$("rombel").value]}
+  var gagal=function(pesan,fokus){
+    var e=$("roleErr");
+    if(e){e.textContent=pesan;e.style.display="block"}
+    toast(pesan);
+    if(fokus&&$(fokus))$(fokus).focus();
+  };
+  if(role==="Guru Kelas"){
+    var rombelPilihan=$("rombel")?$("rombel").value:"";
+    if(!rombelPilihan||KELAS.indexOf(rombelPilihan)<0){
+      gagal("Pilih dulu rombel yang Anda ampu, lalu ketuk Simpan & Masuk Aplikasi.","rombel");return}
+    rombelList=[rombelPilihan];
+  }
+  if(role==="Guru Mapel"){
+    if(!$("mapel")||!$("mapel").value){
+      gagal("Pilih dulu mata pelajaran yang Anda ajar, lalu ketuk Simpan & Masuk Aplikasi.","mapel");return}
+    rombelList=Array.prototype.slice.call(document.querySelectorAll(".rombelCheck:checked")).map(function(c){return c.value});
+    if(!rombelList.length){
+      gagal("Centang dulu minimal satu rombel yang Anda ajar, lalu ketuk Simpan & Masuk Aplikasi.");return}
+  }
+  /* TU dan Kepala Sekolah tidak perlu memilih kelas. */
+  if($("roleErr"))$("roleErr").style.display="none";
   var status="aktif";
   var rec={email:me.email,nama:me.name||"",role:role,rombel:rombelList[0]||"",rombelList:rombelList,
     mapel:role==="Guru Mapel"?$("mapel").value:"",status:status,daftarPada:nowISO()};
