@@ -206,7 +206,7 @@ function refreshMeFromDB(){
   state.role=u.role;state.rombel=u.rombel||state.rombel;state.rombelList=u.rombelList||[state.rombel];
   state.mapel=u.mapel||state.mapel;state.nama=String(u.nama||"").trim().slice(0,80);
   me.status=u.status;me.record=u;if(state.nama)me.name=state.nama;
-  var ul=$("userLine");if(ul)ul.textContent=me.email+" • "+state.role+(fullAccess()?" • akses semua":state.role==="Guru Mapel"?" • "+state.mapel+" ("+state.rombelList.join(", ")+")":" • kelas "+state.rombel);
+  var ul=$("userLine");if(ul)ul.textContent=(state.nama||me.email)+" • "+state.role+(fullAccess()?" • akses semua":state.role==="Guru Mapel"?" • "+state.mapel+" ("+state.rombelList.join(", ")+")":" • kelas "+state.rombel);
 }
 function enterApp(){
   if(typeof migrasiNilaiLama==="function"){migrasiNilaiLama();sinkronRataRata()}
