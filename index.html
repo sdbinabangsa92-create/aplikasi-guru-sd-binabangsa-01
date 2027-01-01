@@ -185,7 +185,7 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
 <div class="toast" id="toast"></div>
 
 <script>
-var state={role:"Guru Kelas",rombel:"4A",mapel:"Matematika",email:"",kkm:75,view:"dashboard",importMsg:"",importErr:false,nilaiMsg:"",nilaiErr:false,tpKelas:4,tpMapel:"Matematika"};
+var state={role:"Guru Kelas",rombel:"4A",mapel:"Matematika",email:"",nama:"",kkm:75,view:"dashboard",importMsg:"",importErr:false,nilaiMsg:"",nilaiErr:false,tpKelas:4,tpMapel:"Matematika"};
 var KELAS=[];for(var g=1;g<=6;g++)["A","B","C","D"].forEach(function(h){KELAS.push(g+h)});
 var NAMA=["Aisyah Putri","Bima Aditya","Citra Lestari","Dimas Prasetyo","Eka Nuraini","Fajar Ramadhan","Gita Amelia","Hadi Saputra","Intan Permata","Joko Santoso","Kirana Ayu","Lutfi Hakim","Maya Anggraini","Naufal Rizki","Olivia Sari","Putra Wijaya","Qonita Zahra","Rafi Akbar","Salsabila Nisa","Taufik Hidayat","Umi Kulsum","Vino Alvaro","Wulan Dari","Yusuf Maulana","Zahra Aulia","Andi Kurnia","Bella Safira","Cahya Nugroho","Dewi Sartika","Erlangga Putra"];
 var siswa=[];KELAS.forEach(function(k,ki){for(var j=0;j<12;j++){var i=ki*12+j;
@@ -407,7 +407,7 @@ function buildDataset(key){
   return {title:"Surat Aktif & Pindah",sheets:[{name:"Surat",rows:rows}],sections:sec};
  }
  /* profil */
- rows=[["Keterangan","Isi"],["Email",state.email],["Peran",state.role],
+ rows=[["Keterangan","Isi"],["Nama Guru",state.nama||"Belum diisi"],["Email",state.email],["Peran",state.role],
   ["Akses",fullAccess()?"Semua kelas dan semua menu":"Kelas "+state.rombel]];
  if(state.role==="Guru Mapel")rows.push(["Mata pelajaran",state.mapel]);
  rows.push(["KKM",state.kkm],["Sekolah","SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa"]);
@@ -1406,6 +1406,7 @@ unduh:function(){
 profil:function(){
  document.getElementById("main").innerHTML=head("Profil Guru","Data akun yang sedang masuk.")
  +'<div class="card"><table><tbody>'
+ +"<tr><th>Nama Guru</th><td>"+esc(state.nama||"Belum diisi")+"</td></tr>"
  +"<tr><th>Email</th><td>"+esc(state.email)+"</td></tr>"
  +"<tr><th>Peran</th><td>"+state.role+"</td></tr>"
  +(fullAccess()?"<tr><th>Akses</th><td>Semua kelas dan semua menu</td></tr>":"<tr><th>Kelas</th><td>"+state.rombel+"</td></tr>")

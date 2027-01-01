@@ -204,7 +204,8 @@ function hasKepsekAktif(){return (DB.users||[]).some(function(u){return u.role==
 function refreshMeFromDB(){
   var u=findUser(me.email);if(!u)return;
   state.role=u.role;state.rombel=u.rombel||state.rombel;state.rombelList=u.rombelList||[state.rombel];
-  state.mapel=u.mapel||state.mapel;me.status=u.status;me.record=u;
+  state.mapel=u.mapel||state.mapel;state.nama=String(u.nama||"").trim().slice(0,80);
+  me.status=u.status;me.record=u;if(state.nama)me.name=state.nama;
   var ul=$("userLine");if(ul)ul.textContent=me.email+" • "+state.role+(fullAccess()?" • akses semua":state.role==="Guru Mapel"?" • "+state.mapel+" ("+state.rombelList.join(", ")+")":" • kelas "+state.rombel);
 }
 function enterApp(){
@@ -632,14 +633,23 @@ VIEWS.profil=function(){
   var roles=["Guru Kelas","Guru Mapel","TU","Kepala Sekolah"];
   var mapels=["Matematika","Bahasa Indonesia","IPAS","Pendidikan Pancasila","Pendidikan Agama dan Budi Pekerti","Bahasa Inggris","PJOK","Seni Budaya","Koding dan Kecerdasan Artifisial"];
   var myList=state.rombelList&&state.rombelList.length?state.rombelList:[state.rombel];
+  var saya=findUser(me.email);
+  var namaGuru=String((saya&&saya.nama)||state.nama||"").trim().slice(0,80);
   $("main").innerHTML=head("Profil Guru","Data akun yang sedang masuk.")
    +'<div class="card"><table><tbody>'
+   +"<tr><th>Nama Guru</th><td>"+esc(namaGuru||"Belum diisi")+"</td></tr>"
    +"<tr><th>Email</th><td>"+esc(state.email||me.email)+"</td></tr>"
    +"<tr><th>Peran</th><td>"+esc(state.role)+"</td></tr>"
    +(fullAccess()?"<tr><th>Akses</th><td>Semua kelas dan semua menu</td></tr>":"<tr><th>Kelas</th><td>"+esc(myList.join(", "))+"</td></tr>")
    +(state.role==="Guru Mapel"?"<tr><th>Mata pelajaran</th><td>"+esc(state.mapel)+"</td></tr>":"")
    +"<tr><th>Sekolah</th><td>SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa</td></tr>"
    +'</tbody></table></div>'
+   +'<div class="card"><h3>Nama Lengkap Guru</h3>'
+   +'<p class="mut">Tulis nama lengkap Anda sendiri. Nama ini tersimpan pada akun Anda, tampil di Profil Guru, dan ikut tercetak pada tanda tangan laporan PDF.</p>'
+   +'<label class="f" for="namaGuruInput">Nama Lengkap Guru</label>'
+   +'<input type="text" id="namaGuruInput" maxlength="80" autocomplete="name" placeholder="Tulis nama lengkap Anda" value="'+esc(namaGuru)+'">'
+   +'<div class="result err" id="namaGuruErr" style="display:none"></div>'
+   +'<button class="btn" onclick="simpanNamaGuru()">Simpan Nama Guru</button></div>'
    +'<div class="card"><h3>Ganti Email</h3>'
    +'<p class="mut">Masuk dengan email yang salah? Ketuk tombol ini untuk menghapus email teringat di perangkat ini, lalu masuk lagi dengan email guru Anda. Data aplikasi tidak hilang.</p>'
    +'<button class="btn ghost" onclick="gantiEmail()">Ganti Email</button></div>'
@@ -662,6 +672,23 @@ window.toggleUbahPeran=function(){
   var r=$("ubahRole")?$("ubahRole").value:state.role;
   if($("ubahRombelWrap"))$("ubahRombelWrap").style.display=r==="Guru Kelas"?"block":"none";
   if($("ubahMapelWrap"))$("ubahMapelWrap").style.display=r==="Guru Mapel"?"block":"none";
+};
+window.simpanNamaGuru=function(){
+  var u=findUser(me.email);
+  var gagal=function(pesan){
+    var e=$("namaGuruErr");
+    if(e){e.textContent=pesan;e.style.display="block"}
+    toast(pesan);
+    if($("namaGuruInput"))$("namaGuruInput").focus();
+  };
+  if(!u){gagal("Data pengguna tidak ditemukan. Muat ulang halaman lalu masuk lagi.");return}
+  var nama=String(($("namaGuruInput")&&$("namaGuruInput").value)||"")
+    .trim().replace(/\s+/g," ").slice(0,80);
+  if(!nama){gagal("Nama guru belum diisi. Tulis nama lengkap Anda dulu, lalu ketuk Simpan Nama Guru.");return}
+  u.nama=nama;u.diubahPada=nowISO();
+  state.nama=nama;me.name=nama;me.record=u;collectDB();
+  var done=function(){refreshMeFromDB();go("profil");toast("Nama guru tersimpan: "+nama)};
+  if(mode==="drive"){saveAll(true).then(done).catch(done)}else{saveLocal();done()}
 };
 window.simpanUbahPeran=function(){
   var u=findUser(me.email);if(!u){toast("Data pengguna tidak ditemukan");return}
@@ -2852,7 +2879,7 @@ function htmlPdfLaporan(judul,sections,meta){
    +"<p class='meta'>"+esc(meta||"")+"</p>"
    +isi
    +"<div class='ttd'><p>"+tanggalIndoPdf()+"</p><p>Guru Kelas / Guru Mata Pelajaran,</p>"
-   +"<div class='ruang'></div><p>( …………………………………… )</p></div>"
+   +"<div class='ruang'></div><p>( "+esc(String(state.nama||"").trim().slice(0,80)||"……………………………………")+" )</p></div>"
    +"</body></html>";
 }
 function bukaPdfLaporan(judul,sections){
