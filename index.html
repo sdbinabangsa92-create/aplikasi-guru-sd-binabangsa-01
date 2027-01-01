@@ -1789,7 +1789,7 @@ document.getElementById("rombel").innerHTML=KELAS.map(function(k){return "<optio
 document.querySelectorAll(".role").forEach(function(b){b.onclick=function(){
  document.querySelectorAll(".role").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");
  state.role=b.dataset.role;
- document.getElementById("rombelWrap").style.display=(state.role==="Guru Kelas"||state.role==="Guru Mapel")?"":"none";
+ document.getElementById("rombelWrap").style.display=state.role==="Guru Kelas"?"":"none";
  document.getElementById("mapelWrap").style.display=state.role==="Guru Mapel"?"":"none";
 }});
 document.getElementById("logoutBtn").onclick=function(){document.getElementById("app").style.display="none";document.getElementById("login").style.display="grid"};

@@ -3333,6 +3333,8 @@ function init(){
   document.querySelectorAll(".role").forEach(function(b){
     b.addEventListener("click",function(){
       var wrap=$("rombelChecksWrap");if(wrap)wrap.style.display=state.role==="Guru Mapel"?"block":"none";
+      var rw=$("rombelWrap");if(rw)rw.style.display=state.role==="Guru Kelas"?"":"none";
+      var mw=$("mapelWrap");if(mw)mw.style.display=state.role==="Guru Mapel"?"":"none";
     })});
   /* tombol instal PWA */
   var deferred=null;
