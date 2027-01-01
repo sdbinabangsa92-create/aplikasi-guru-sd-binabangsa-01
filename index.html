@@ -4,12 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<link rel="icon" href="data:,">
 <title>Aplikasi Guru SD Bina Bangsa 01</title>
 <meta name="theme-color" content="#0b5d3b">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="logo-siswa.svg">
+<link rel="icon" href="logo-siswa.svg">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +23,7 @@ a{color:var(--green2)}
 /* LOGIN */
 #login{min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(900px 500px at 15% 0%,#cfe8d2,transparent),radial-gradient(800px 500px at 100% 100%,#f7e7ae,transparent),#eef4ef}
 .login-card{width:min(560px,100%);background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:0 24px 60px rgba(7,61,39,.16)}
-.login-card img.logo{display:block;width:min(300px,80%);margin:0 auto 6px;border-radius:16px}
+.login-card img.logo{display:block;width:min(300px,80%);height:auto;margin:0 auto 6px;border-radius:16px}
 .login-card h1{text-align:center;font-size:1.45rem;margin:8px 0 2px;color:var(--dark)}
 .login-card .sub{text-align:center;color:var(--mut);margin:0 0 18px;font-size:.92rem}
 .badge{display:inline-block;background:#fff3cd;color:#7a5b00;border:1px solid #f0d98c;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700}
@@ -111,7 +110,7 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
 <!-- ===== LOGIN ===== -->
 <section id="login">
  <div class="login-card">
-  <img class="logo" src="assets/logo-sekolah.jpg" alt="Logo SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa">
+  <img class="logo" src="logo-siswa.svg" alt="Logo SD Bina Bangsa 01 — Yayasan Wilmar Bina Bangsa">
   <h1>Aplikasi Guru SD Bina Bangsa 01</h1>
   <p class="sub">Untuk Guru Kelas, Guru Mapel, TU, dan Kepala Sekolah</p>
   <p class="center"><span class="badge">Versi GitHub Pages — login Google &amp; data di Google Drive</span></p>
@@ -171,7 +170,7 @@ ul.clean{list-style:none;margin:0;padding:0}ul.clean li{padding:11px 0;border-bo
 <div id="app">
  <header class="topbar">
   <button class="iconbtn" id="menuBtn" aria-label="Buka menu">☰</button>
-  <img src="assets/logo-sekolah.jpg" alt="">
+  <img src="logo-siswa.svg" alt="">
   <div class="t"><b>Aplikasi Guru SD Bina Bangsa 01</b><span id="userLine">—</span></div>
   <span id="syncStatus" class="mut" style="font-size:.78rem;max-width:38vw;text-align:right"></span>
   <button class="iconbtn" id="logoutBtn" aria-label="Keluar" title="Keluar">⏻</button>
