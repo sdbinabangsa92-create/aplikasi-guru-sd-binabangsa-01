@@ -894,6 +894,58 @@ document.addEventListener("click",function(ev){
 
 /* ---------- menu guru: Akses Wali Murid ---------- */
 MENUS.forEach(function(g){if(g.g==="Kelas & Komunikasi")g.items.push(["wali","👨‍👩‍👧","Akses Wali Murid"])});
+
+/* ---------- Catatan Siswa: tambah + hapus catatan ---------- */
+function catatanBolehDihapus(c){
+  if(fullAccess())return true;
+  var list=state.rombelList&&state.rombelList.length?state.rombelList:[state.rombel];
+  var nama=String(c&&c.siswa||"");
+  var m=nama.match(/\((\d[A-D])\)\s*$/);
+  if(m)return list.indexOf(m[1])>=0;
+  var cocok=siswa.filter(function(x){return x.nama===nama});
+  if(!cocok.length)return true; /* catatan lama hanya nama, siswa sudah tidak ada */
+  return cocok.some(function(x){return list.indexOf(x.kelas)>=0});
+}
+function simpanCatatan(){collectDB();if(mode==="drive")saveAll(true).catch(function(){});else saveLocal()}
+window.hapusCatatan=function(i){
+  var c=catatan[i];if(!c)return;
+  if(!catatanBolehDihapus(c)){toast("Catatan ini di luar kelas Anda");return}
+  var isi=String(c.isi||"");if(isi.length>80)isi=isi.slice(0,80)+"…";
+  if(!confirm("Hapus catatan untuk "+c.siswa+"?\n\n\""+isi+"\"\n\nCatatan yang dihapus tidak bisa dikembalikan."))return;
+  catatan.splice(i,1);simpanCatatan();VIEWS.catatan();toast("Catatan terhapus");
+};
+window.hapusSemuaCatatan=function(){
+  var boleh=catatan.filter(catatanBolehDihapus);
+  if(!boleh.length){toast("Tidak ada catatan yang bisa dihapus");return}
+  var ketik=prompt("Hapus "+boleh.length+" catatan lama sekaligus?\n\nHanya catatan yang terhapus. Data siswa dan nilai TIDAK ikut terhapus.\n\nKetik HAPUS CATATAN untuk melanjutkan:");
+  if(ketik===null)return;
+  if(String(ketik).trim()!=="HAPUS CATATAN"){toast("Dibatalkan: tulisan tidak sama");return}
+  catatan=catatan.filter(function(c){return !catatanBolehDihapus(c)});
+  simpanCatatan();VIEWS.catatan();toast(boleh.length+" catatan lama terhapus");
+};
+VIEWS.catatan=function(){
+  $("main").innerHTML=head("Catatan Siswa","Perkembangan, prestasi, dan hal penting tiap siswa.")
+   +'<div class="card"><h3>Tambah catatan</h3><label class="f">Siswa</label><select id="cs">'
+   +mySiswa().map(function(s){return "<option>"+esc(s.nama)+" ("+s.kelas+")</option>"}).join("")+'</select>'
+   +'<label class="f">Catatan</label><textarea id="ci" placeholder="Tulis catatan tentang siswa ini…"></textarea>'
+   +'<button class="btn small" id="cadd" style="margin-top:12px">Simpan Catatan</button></div>'
+   +'<div class="card" style="margin-top:14px"><h3>Daftar Catatan</h3>'
+   +'<p class="mut">Catatan lama dari data siswa sebelumnya bisa dihapus satu per satu, atau dibersihkan sekaligus. Hanya catatan yang terhapus, data siswa dan nilai tidak ikut terhapus.</p>'
+   +'<button class="btn ghost" onclick="hapusSemuaCatatan()" style="margin-bottom:12px">🗑️ Hapus Semua Catatan Lama</button>'
+   +'<ul class="clean" id="clist"></ul></div>';
+  function render(){
+    var el=$("clist");if(!el)return;
+    if(!catatan.length){el.innerHTML='<li class="mut">Belum ada catatan.</li>';return}
+    el.innerHTML=catatan.map(function(c,i){
+      return "<li><b>"+esc(c.siswa)+"</b> <span class='mut'>• "+esc(c.tgl||"")+"</span><br>"+esc(c.isi)
+       +(catatanBolehDihapus(c)?'<br><button class="btn small ghost" style="margin-top:8px" onclick="hapusCatatan('+i+')">🗑️ Hapus</button>':"")
+       +"</li>"}).join("");
+  }
+  render();
+  $("cadd").onclick=function(){var i=$("ci").value.trim();if(!i){toast("Tulis catatannya dulu ya");return}
+    catatan.unshift({siswa:$("cs").value,isi:i,tgl:"Hari ini"});simpanCatatan();render();$("ci").value="";toast("Catatan tersimpan")};
+};
+
 VIEWS.wali=function(){
   pastikanDB();
   var ms=mySiswa().slice().sort(function(a,b){return a.kelas.localeCompare(b.kelas)||a.nama.localeCompare(b.nama)});
