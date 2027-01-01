@@ -1081,6 +1081,111 @@ function prosesImportPertemuan(rows,kelasTujuan){
   return {updated:updated,notFound:notFound,skipLain:skipLain,skipContoh:0,kelas:kelasTujuan,
     pertemuan:Object.keys(pertemuanDibuat).length};
 }
+
+/* ---------- daftar nilai per mata pelajaran (pantau) ---------- */
+function kelasAksesNilai(){
+  var list=kelasDiampuSiswa();
+  return list.length?list:KELAS.slice(0,1);
+}
+function mapelAksesNilai(kelas){
+  var daftar=mapelNilaiUntuk(kelas);
+  if(state.role==="Guru Mapel"&&state.mapel){
+    /* guru mapel hanya memantau mata pelajarannya sendiri, termasuk
+       Bahasa Inggris kelas 4-6 yang memang diurus guru mapel */
+    return [state.mapel];
+  }
+  return daftar;
+}
+function daftarNilaiPerMapel(kelas,mapel){
+  pastikanDB();
+  if(kelasAksesNilai().indexOf(kelas)<0)kelas=kelasAksesNilai()[0];
+  var daftarMapel=mapelAksesNilai(kelas);
+  if(daftarMapel.indexOf(mapel)<0)mapel=daftarMapel[0]||"Matematika";
+  var records=DB.nilaiPertemuan.filter(function(x){
+      return x.kelas===kelas&&x.mapel===mapel})
+    .slice().sort(function(a,b){return a.pertemuan-b.pertemuan});
+  var list=siswa.filter(function(x){return x.kelas===kelas})
+    .slice().sort(function(a,b){return a.nama.localeCompare(b.nama)});
+  var rows=[["No","Nama Siswa","NISN","Kelas","Mata Pelajaran"]
+    .concat(records.map(function(x){return "Pertemuan "+x.pertemuan}))
+    .concat(["Rata-rata","Keterangan"])];
+  var data=list.map(function(st,i){
+    var nilai=records.map(function(x){
+      var v=x.nilai?x.nilai[st.nisn]:undefined;
+      return (v===undefined||v===null||v==="")?"":v;});
+    var terisi=nilai.filter(function(v){return v!==""&&Number(v)>0});
+    var rata=terisi.length?Math.round(terisi.reduce(function(a,b){return a+Number(b)},0)/terisi.length):"";
+    var ket=rata===""?"Belum ada nilai":(rata<state.kkm?"Di bawah KKM":"Tuntas");
+    rows.push([i+1,st.nama,st.nisn,kelas,mapel].concat(nilai).concat([rata,ket]));
+    return {siswa:st,nilai:nilai,rata:rata,keterangan:ket};
+  });
+  return {kelas:kelas,mapel:mapel,records:records,list:list,data:data,rows:rows};
+}
+function tabelDaftarNilaiPerMapel(kelas,mapel){
+  var d=daftarNilaiPerMapel(kelas,mapel);
+  function sel(v){
+    var rendah=v!==""&&Number(v)>0&&Number(v)<state.kkm;
+    return "<td"+(rendah?" style='background:#fff3cd;color:#7a5b00;font-weight:700' title='Di bawah KKM "+state.kkm+"'":"")+">"+(v===""?"—":esc(v))+"</td>";
+  }
+  var head="<tr><th>No</th><th>Nama Siswa</th><th>NISN</th>"
+    +d.records.map(function(x){return "<th>Pertemuan "+x.pertemuan+"</th>"}).join("")
+    +"<th>Rata-rata</th><th>Keterangan</th></tr>";
+  var body=d.data.map(function(r,i){
+    return "<tr><td>"+(i+1)+"</td><td><b>"+esc(r.siswa.nama)+"</b></td><td>"+esc(r.siswa.nisn)+"</td>"
+      +r.nilai.map(sel).join("")+sel(r.rata)
+      +"<td>"+(r.keterangan==="Di bawah KKM"?"<span class='badge'>Di bawah KKM</span>":esc(r.keterangan))+"</td></tr>";
+  }).join("");
+  return '<p class="mut" style="margin-top:0">Kelas <b>'+esc(d.kelas)+'</b> • <b>'+esc(d.mapel)+'</b> • '
+    +d.list.length+' siswa • '+d.records.length+' pertemuan • KKM '+state.kkm
+    +'. Nilai dan rata-rata di bawah KKM ditandai kuning. Daftar ini hanya untuk memantau, nilai tidak diubah dari sini.</p>'
+    +'<div class="tblwrap"><table><thead>'+head+'</thead><tbody>'
+    +(body||'<tr><td colspan="'+(5+d.records.length)+'">Belum ada siswa di kelas ini.</td></tr>')
+    +"</tbody></table></div>"
+    +(d.records.length?"":'<p class="mut">Belum ada nilai '+esc(d.mapel)+' untuk kelas '+esc(d.kelas)+'. Isi dulu lewat Input Nilai Pertemuan di atas.</p>');
+}
+function kartuDaftarNilaiPerMapel(kelasAwal,mapelAwal){
+  var kelasList=kelasAksesNilai();
+  var kelas=kelasList.indexOf(state.daftarNilaiKelas)>=0?state.daftarNilaiKelas
+    :(kelasList.indexOf(kelasAwal)>=0?kelasAwal:kelasList[0]);
+  var mapelList=mapelAksesNilai(kelas);
+  var mapel=mapelList.indexOf(state.daftarNilaiMapel)>=0?state.daftarNilaiMapel
+    :(mapelList.indexOf(mapelAwal)>=0?mapelAwal:mapelList[0]);
+  state.daftarNilaiKelas=kelas;state.daftarNilaiMapel=mapel;
+  return '<div class="card"><h3>Daftar Nilai Per Mata Pelajaran</h3>'
+   +'<p class="mut">Pantau daftar nilai satu mata pelajaran: pilih kelas dan mata pelajaran, '
+   +'lalu lihat nilai tiap pertemuan dan rata-rata akhir tiap siswa.</p>'
+   +'<div class="grid g3">'
+   +'<div><label class="f">Kelas</label><select id="dnKelas">'
+   +kelasList.map(function(k){return '<option value="'+esc(k)+'"'+(k===kelas?" selected":"")+">Kelas "+esc(k)+"</option>"}).join("")
+   +'</select></div>'
+   +'<div><label class="f">Mata pelajaran</label><select id="dnMapel">'
+   +mapelList.map(function(m){return '<option value="'+esc(m)+'"'+(m===mapel?" selected":"")+">"+esc(m)+"</option>"}).join("")
+   +'</select></div></div>'
+   +'<div id="dnTabel" style="margin-top:12px">'+tabelDaftarNilaiPerMapel(kelas,mapel)+'</div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
+   +'<button class="btn" style="font-size:1.02rem;padding:13px 18px" onclick="unduhDaftarNilaiPerMapel()">⬇️ Unduh Daftar Nilai Per Mapel (Excel)</button>'
+   +'<button class="btn ghost" style="font-size:1.02rem;padding:13px 18px" onclick="simpanPdfDaftarNilai()">🖨️ Simpan PDF Daftar Nilai</button>'
+   +'</div><p class="mut">File yang diunduh hanya berisi nilai mata pelajaran dan kelas yang dipilih.</p></div>';
+}
+window.unduhDaftarNilaiPerMapel=function(){
+  var d=daftarNilaiPerMapel($("dnKelas")?$("dnKelas").value:state.daftarNilaiKelas,
+    $("dnMapel")?$("dnMapel").value:state.daftarNilaiMapel);
+  downloadExcel([{name:("Daftar Nilai "+d.mapel).slice(0,31),rows:d.rows}],
+    "Daftar-Nilai-"+d.mapel.replace(/[^A-Za-z0-9]+/g,"-")+"-Kelas-"+d.kelas+"-"+stamp()+".xlsx");
+};
+window.simpanPdfDaftarNilai=function(){
+  var d=daftarNilaiPerMapel($("dnKelas")?$("dnKelas").value:state.daftarNilaiKelas,
+    $("dnMapel")?$("dnMapel").value:state.daftarNilaiMapel);
+  bukaPdfLaporan("Daftar Nilai Per Mata Pelajaran",[
+    {h:d.mapel+" — Kelas "+d.kelas,
+     p:["KKM "+state.kkm+". Rata-rata dihitung dari nilai pertemuan yang terisi."],
+     table:d.rows}]);
+};
+window.__daftarNilaiTest={daftarNilaiPerMapel:daftarNilaiPerMapel,
+  mapelAksesNilai:mapelAksesNilai,kelasAksesNilai:kelasAksesNilai,
+  tabelDaftarNilaiPerMapel:tabelDaftarNilaiPerMapel,
+  kartuDaftarNilaiPerMapel:kartuDaftarNilaiPerMapel};
+
 VIEWS.nilai=function(){
   pastikanDB();migrasiNilaiLama();sinkronRataRata();
   var kelasAwal=fullAccess()?state.rombel:(state.rombelList&&state.rombelList[0])||state.rombel;
@@ -1118,6 +1223,7 @@ VIEWS.nilai=function(){
    +'<button class="btn ghost" id="npImpBtn">Import Nilai Excel</button>'
    +'<button class="btn ghost" onclick="dlNilaiKelas(document.getElementById(\'npKelas\').value)">Unduh Nilai Per Pertemuan</button></div>'
    +'<div class="result '+(state.nilaiMsg?(state.nilaiErr?"err":"ok"):"")+'">'+esc(state.nilaiMsg)+"</div></div>"
+   +kartuDaftarNilaiPerMapel(kelasAwal,mapelAwal)
    +kartuKelolaMapel(kelasAwal)
    +'<div class="card"><h3>Rata-rata per mata pelajaran (analisis)</h3>'+analisis+'<p class="mut">KKM '+state.kkm+'. Rata-rata dihitung dari seluruh pertemuan.</p></div>'
    +'<div class="card"><h3>Riwayat pertemuan</h3><div class="tblwrap"><table><thead><tr><th>Kelas</th><th>Mapel</th><th>Pertemuan</th><th>Tanggal</th><th>Materi</th><th>Jenis</th><th>Terisi</th><th>Aksi</th></tr></thead><tbody>'
@@ -1137,6 +1243,16 @@ VIEWS.nilai=function(){
     if(state.role==="Guru Mapel"&&state.mapel&&daftar.indexOf(state.mapel)<0)daftar.push(state.mapel);
     $("npMapel").innerHTML=daftar.map(function(m){return "<option"+(m===dipilih?" selected":"")+">"+esc(m)+"</option>"}).join("");
   }
+  function renderDaftarNilai(){
+    var kelas=$("dnKelas").value;
+    var daftar=mapelAksesNilai(kelas),dipilih=$("dnMapel").value;
+    if(daftar.indexOf(dipilih)<0)dipilih=daftar[0];
+    $("dnMapel").innerHTML=daftar.map(function(m){return '<option value="'+esc(m)+'"'+(m===dipilih?" selected":"")+">"+esc(m)+"</option>"}).join("");
+    state.daftarNilaiKelas=kelas;state.daftarNilaiMapel=dipilih;
+    $("dnTabel").innerHTML=tabelDaftarNilaiPerMapel(kelas,dipilih);
+  }
+  $("dnKelas").onchange=renderDaftarNilai;
+  $("dnMapel").onchange=renderDaftarNilai;
   $("npKelas").onchange=function(){segarkanMapel();renderSiswa()};
   ["npMapel","npPertemuan"].forEach(function(id){$(id).onchange=renderSiswa});
   renderSiswa();
