@@ -3342,7 +3342,13 @@ function init(){
   if(ib)ib.onclick=function(){if(deferred){deferred.prompt();deferred=null;ib.style.display="none"}
     else toast("Di Chrome HP: menu ⋮ → Instal aplikasi / Tambahkan ke layar utama")};
   if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
-    navigator.serviceWorker.register("sw.js").catch(function(){})}
+    var adaPengendali=!!navigator.serviceWorker.controller,menyegarkan=false;
+    navigator.serviceWorker.addEventListener("controllerchange",function(){
+      /* Service worker baru mengambil alih: muat ulang sekali agar berkas
+         aplikasi terbaru (mis. tombol fitur baru) langsung tampil. */
+      if(adaPengendali&&!menyegarkan){menyegarkan=true;location.reload()}});
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
+      .then(function(reg){return reg.update()}).catch(function(){})}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
