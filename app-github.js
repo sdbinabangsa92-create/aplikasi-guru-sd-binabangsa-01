@@ -1141,7 +1141,7 @@ function tabelDaftarNilaiPerMapel(kelas,mapel){
     +'<div class="tblwrap"><table><thead>'+head+'</thead><tbody>'
     +(body||'<tr><td colspan="'+(5+d.records.length)+'">Belum ada siswa di kelas ini.</td></tr>')
     +"</tbody></table></div>"
-    +(d.records.length?"":'<p class="mut">Belum ada nilai '+esc(d.mapel)+' untuk kelas '+esc(d.kelas)+'. Isi dulu lewat Input Nilai Pertemuan di atas.</p>');
+    +(d.records.length?"":'<p class="mut">Belum ada nilai '+esc(d.mapel)+' untuk kelas '+esc(d.kelas)+'. Isi dulu lewat Input Nilai Pertemuan di bawah.</p>');
 }
 function kartuDaftarNilaiPerMapel(kelasAwal,mapelAwal){
   var kelasList=kelasAksesNilai();
@@ -1161,11 +1161,11 @@ function kartuDaftarNilaiPerMapel(kelasAwal,mapelAwal){
    +'<div><label class="f">Mata pelajaran</label><select id="dnMapel">'
    +mapelList.map(function(m){return '<option value="'+esc(m)+'"'+(m===mapel?" selected":"")+">"+esc(m)+"</option>"}).join("")
    +'</select></div></div>'
-   +'<div id="dnTabel" style="margin-top:12px">'+tabelDaftarNilaiPerMapel(kelas,mapel)+'</div>'
-   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
-   +'<button class="btn" style="font-size:1.02rem;padding:13px 18px" onclick="unduhDaftarNilaiPerMapel()">⬇️ Unduh Daftar Nilai Per Mapel (Excel)</button>'
-   +'<button class="btn ghost" style="font-size:1.02rem;padding:13px 18px" onclick="simpanPdfDaftarNilai()">🖨️ Simpan PDF Daftar Nilai</button>'
-   +'</div><p class="mut">File yang diunduh hanya berisi nilai mata pelajaran dan kelas yang dipilih.</p></div>';
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'
+   +'<button class="btn" style="font-size:1.08rem;padding:15px 20px;flex:1 1 240px" onclick="unduhDaftarNilaiPerMapel()">⬇️ Unduh Daftar Nilai Per Mapel</button>'
+   +'<button class="btn ghost" style="font-size:1.08rem;padding:15px 20px;flex:1 1 200px" onclick="simpanPdfDaftarNilai()">🖨️ Simpan PDF Daftar Nilai</button>'
+   +'</div><p class="mut">Tombol unduh di atas langsung mengunduh daftar nilai mata pelajaran dan kelas yang dipilih sebagai file Excel.</p>'
+   +'<div id="dnTabel" style="margin-top:12px">'+tabelDaftarNilaiPerMapel(kelas,mapel)+'</div></div>';
 }
 window.unduhDaftarNilaiPerMapel=function(){
   var d=daftarNilaiPerMapel($("dnKelas")?$("dnKelas").value:state.daftarNilaiKelas,
@@ -1210,6 +1210,7 @@ VIEWS.nilai=function(){
        +"<button class='btn small ghost' onclick=\"hapusPertemuan('"+esc(p.kelas)+"','"+esc(p.mapel)+"',"+p.pertemuan+")\">Hapus</button></td></tr>";
     }).join("");
   $("main").innerHTML=head("Nilai & Analisis","Nilai dicatat per pertemuan, tidak diakumulasi menjadi satu. Orang tua melihat perkembangan nilai anaknya dari pertemuan ke pertemuan. Rata-rata hanya untuk analisis, remedial, dan rapor.")
+   +kartuDaftarNilaiPerMapel(kelasAwal,mapelAwal)
    +'<div class="card"><h3>Input Nilai Pertemuan</h3><div class="grid g3">'
    +'<div><label class="f">Kelas</label><select id="npKelas">'+KELAS.map(function(k){return "<option"+(k===kelasAwal?" selected":"")+">"+k+"</option>"}).join("")+"</select></div>"
    +'<div><label class="f">Mata pelajaran</label><select id="npMapel">'+(function(){var daftar=mapelNilaiUntuk(kelasAwal);if(daftar.indexOf(mapelAwal)<0)daftar.push(mapelAwal);return daftar})().map(function(m){return "<option"+(m===mapelAwal?" selected":"")+">"+esc(m)+"</option>"}).join("")+"</select></div>"
@@ -1223,7 +1224,6 @@ VIEWS.nilai=function(){
    +'<button class="btn ghost" id="npImpBtn">Import Nilai Excel</button>'
    +'<button class="btn ghost" onclick="dlNilaiKelas(document.getElementById(\'npKelas\').value)">Unduh Nilai Per Pertemuan</button></div>'
    +'<div class="result '+(state.nilaiMsg?(state.nilaiErr?"err":"ok"):"")+'">'+esc(state.nilaiMsg)+"</div></div>"
-   +kartuDaftarNilaiPerMapel(kelasAwal,mapelAwal)
    +kartuKelolaMapel(kelasAwal)
    +'<div class="card"><h3>Rata-rata per mata pelajaran (analisis)</h3>'+analisis+'<p class="mut">KKM '+state.kkm+'. Rata-rata dihitung dari seluruh pertemuan.</p></div>'
    +'<div class="card"><h3>Riwayat pertemuan</h3><div class="tblwrap"><table><thead><tr><th>Kelas</th><th>Mapel</th><th>Pertemuan</th><th>Tanggal</th><th>Materi</th><th>Jenis</th><th>Terisi</th><th>Aksi</th></tr></thead><tbody>'
