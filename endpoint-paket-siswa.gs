@@ -1,4 +1,4 @@
-/* Endpoint tetap Paket Siswa SD Bina Bangsa 01 (v5).
+/* Endpoint tetap Paket Siswa SD Bina Bangsa 01 (v6).
    Siswa membuka siswa.html tanpa link paket; halaman itu mengambil
    paket dari endpoint ini. Urutan jalur paket:
    1) siswaApp.paketTerbit di data-sekolah.json milik akun sekolah;
@@ -23,6 +23,18 @@
      atau email sekolah, atau penerbit paket (oleh) — jalur terakhir
      menolong guru yang datanya belum termigrasi ke file sekolah.
    - GET publik tidak pernah mengembalikan antrean/nama/NISN/nilai.
+
+   v6 — Portal Wali Murid (POST):
+   - aksi "ambilWali": orang tua masuk dari wali.html cukup dengan
+     nama anak + kelas + NISN (tanpa email, tanpa kode guru, tanpa
+     peran guru). Server memeriksa hash PBKDF2 terhadap paket-wali.json
+     terbaru yang diterbitkan guru dari Aplikasi Guru, lalu
+     mengembalikan HANYA snapshot anak yang cocok (nilai per pertemuan,
+     absensi, tugas, catatan, les membaca, agenda). Salah nama/kelas/
+     NISN ditolak tanpa data anak apa pun.
+   - aksi "cekWaliTerbit": bukti paket wali terbaca untuk guru yang
+     baru menerbitkan; hanya jumlah anak + waktu terbit, tanpa data.
+   - GET publik tidak pernah mengembalikan data wali.
    Sisa risiko yang jujur: NISN bukan kata sandi. Teman yang tahu
    nama+kelas+NISN siswa lain bisa menyamar mengirim hasil atas
    namanya. Karena itu hanya latihan/tugas biasa, bukan ulangan
@@ -37,6 +49,8 @@ var APP_ANTREAN_ID = 'antrean-hasil-siswa-sd-bina-bangsa-01';
 var CLIENT_ID_GURU = '678673995299-gvbe6k1p8og64cdr9udgp4p84d75fdd6.apps.googleusercontent.com';
 var POST_MAKS_BYTE = 300 * 1024;
 var ANTREAN_MAKS = 3000;
+var NAMA_FILE_PAKET_WALI = 'paket-wali.json';
+var APP_WALI_ID = 'portal-wali-murid-sd-bina-bangsa-01';
 
 function doGet(e) {
   try {
@@ -64,6 +78,8 @@ function doPost(e) {
     if (req.aksi === 'kirimHasil') return json_(kirimHasil_(req));
     if (req.aksi === 'ambilHasil') return json_(ambilHasil_(req));
     if (req.aksi === 'tandaiHasil') return json_(tandaiHasil_(req));
+    if (req.aksi === 'ambilWali') return json_(ambilWali_(req));
+    if (req.aksi === 'cekWaliTerbit') return json_(cekWaliTerbit_());
     return json_({ok:false, error:'aksi_tidak_dikenal',
       pesan:'Perintah tidak dikenal.'});
   } catch (err) {
@@ -499,12 +515,13 @@ function hitungPaket_(teks) {
 }
 
 function diagnosis_() {
-  var d = {ok:true, diagnosis:true, versiEndpoint:5,
+  var d = {ok:true, diagnosis:true, versiEndpoint:6,
     dataSekolah:{total:0, milikSekolah:0, bisaDibaca:0, denganFileId:0,
       denganPaketTerbit:0, siswa:0, paketSoal:0, tugas:0, pengguna:0},
     paketTercatat:{dicoba:0, bisaDibuka:0, namaCocok:0, appCocok:0},
     paketDibagikanKeSekolah:{ditemukan:0, guruTerdaftar:0, appCocok:0},
-    paketMilikSekolah:0, paketTerbaru:null, antreanHasil:0};
+    paketMilikSekolah:0, paketTerbaru:null, antreanHasil:0,
+    paketWaliTerbaru:null};
   var it = DriveApp.getFilesByName(NAMA_FILE_DATA);
   var guruTerdaftar = {};
   while (it.hasNext()) {
@@ -557,8 +574,198 @@ function diagnosis_() {
   }
   var terbaru = paketTerbaru_();
   if (terbaru) d.paketTerbaru = hitungPaket_(terbaru);
+  try {
+    var teksWali = paketWaliTerbaru_();
+    if (teksWali) {
+      var isiWali = JSON.parse(teksWali);
+      d.paketWaliTerbaru = {
+        anak:Array.isArray(isiWali.anak) ? isiWali.anak.length : 0,
+        diterbitkanPada:String(isiWali.diterbitkanPada || '')};
+    }
+  } catch (eWali) {}
   try { d.antreanHasil = bacaAntrean_(fileAntrean_(false)).length; } catch (e3) {}
   return d;
+}
+
+/* ---------- Portal Wali Murid (v6) ----------
+   Orang tua membuka wali.html (alamat khusus orang tua, terpisah dari
+   Aplikasi Guru) dan masuk cukup dengan nama anak + kelas + NISN.
+   Server memeriksa hash PBKDF2 terhadap paket-wali.json terbaru yang
+   diterbitkan guru, lalu mengembalikan HANYA snapshot anak yang cocok.
+   Salah nama/kelas/NISN ditolak tanpa data anak apa pun. Urutan jalur
+   paket wali sama seperti paket siswa:
+   1) waliApp.paketTerbit di data-sekolah.json milik akun sekolah;
+   2) file paket-wali.json yang ID-nya tercatat di data sekolah;
+   3) paket-wali.json yang dibagikan khusus ke akun sekolah dan
+      field oleh = pemilik file;
+   4) paket-wali.json milik akun sekolah sendiri.
+   GET publik tidak pernah mengembalikan data wali/nama/NISN/nilai. */
+function ambilWali_(req) {
+  var nama = String(req.nama || '').trim();
+  var kelas = normKelas_(req.kelas), nisn = normNisn_(req.nisn);
+  if (!nama || !kelas || !nisn)
+    return {ok:false, error:'isi_tidak_valid',
+      pesan:'Nama anak, kelas, dan NISN harus lengkap.'};
+  var teksPaket = paketWaliTerbaru_();
+  if (!teksPaket) return {ok:false, belumTerbit:true,
+    pesan:'Data Portal Wali Murid belum diterbitkan guru. Minta guru kelas menerbitkannya dulu ya.'};
+  var paket = JSON.parse(teksPaket);
+  var entriKelas = (paket.anak || []).filter(function(e) {
+    return e && normKelas_(e.kelas) === kelas && e.hash && e.garam && e.snapshot; });
+  if (!entriKelas.length)
+    return {ok:false, error:'tidak_cocok',
+      pesan:'Nama, kelas, atau NISN tidak cocok. Periksa ejaan nama anak seperti di data sekolah, lalu coba lagi.'};
+  var teks = nisn + '|' + normNama_(nama) + '|' + kelas;
+  /* garam sama per kelas; kelompokkan agar hash dihitung sekali per garam */
+  var garamList = [];
+  entriKelas.forEach(function(e) {
+    if (garamList.indexOf(String(e.garam)) < 0) garamList.push(String(e.garam)); });
+  for (var g = 0; g < garamList.length; g++) {
+    var garam = garamList[g];
+    var kunciCache = 'wali_' + bytesKeHex_(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+        teks + '|' + garam + '|' + APP_WALI_ID, Utilities.Charset.UTF_8));
+    var cache = CacheService.getScriptCache();
+    var hash = null;
+    try { hash = cache.get(kunciCache); } catch (e1) {}
+    if (!hash) {
+      var iter = 120000;
+      entriKelas.forEach(function(e) {
+        if (String(e.garam) === garam && e.iter) iter = e.iter; });
+      hash = pbkdf2Hex_(teks, garam, iter);
+    }
+    for (var i = 0; i < entriKelas.length; i++) {
+      var entri = entriKelas[i];
+      if (String(entri.garam) !== garam) continue;
+      if (String(entri.hash).trim().toLowerCase() === hash) {
+        try { cache.put(kunciCache, hash, 21600); } catch (e2) {}
+        return {ok:true, diterbitkanPada:String(paket.diterbitkanPada || ''),
+          snapshot:entri.snapshot};
+      }
+    }
+  }
+  return {ok:false, error:'tidak_cocok',
+    pesan:'Nama, kelas, atau NISN tidak cocok. Periksa ejaan nama anak seperti di data sekolah, lalu coba lagi.'};
+}
+/* Bukti paket wali terbaca untuk guru yang baru menerbitkan: hanya
+   hitungan anak + waktu terbit, tanpa nama/NISN/data anak. */
+function cekWaliTerbit_() {
+  var teks = paketWaliTerbaru_();
+  if (!teks) return {ok:true, ada:false, jumlahAnak:0, diterbitkanPada:''};
+  var paket = JSON.parse(teks);
+  return {ok:true, ada:true,
+    jumlahAnak:Array.isArray(paket.anak) ? paket.anak.length : 0,
+    diterbitkanPada:String(paket.diterbitkanPada || '')};
+}
+function paketWaliTerbaru_() {
+  var kandidat = [];
+  var dataList = dataSekolahList_();
+  var i, teks;
+  for (i = 0; i < dataList.length; i++) {
+    var wa = dataList[i].data && dataList[i].data.waliApp;
+    if (wa && wa.paketTerbit) {
+      teks = validasiWaliObjek_(wa.paketTerbit);
+      if (teks) kandidat.push(teks);
+    }
+    if (wa && wa.fileId) {
+      teks = bacaPaketWaliTercatat_(String(wa.fileId));
+      if (teks) kandidat.push(teks);
+    }
+  }
+  var dibagikan = paketWaliDibagikan_();
+  for (i = 0; i < dibagikan.length; i++) kandidat.push(dibagikan[i]);
+  var milik = paketWaliMilikSekolah_();
+  if (milik) kandidat.push(milik);
+  if (!kandidat.length) return null;
+  kandidat.sort(function(a, b) {
+    return String(JSON.parse(b).diterbitkanPada || '')
+      .localeCompare(String(JSON.parse(a).diterbitkanPada || ''));
+  });
+  return kandidat[0];
+}
+function bacaPaketWaliTercatat_(fileId) {
+  try {
+    var file = DriveApp.getFileById(fileId);
+    if (!file.isTrashed() && file.getName() === NAMA_FILE_PAKET_WALI) {
+      var teks = bacaDanValidasiWali_(file);
+      if (teks) return teks;
+    }
+  } catch (e) {}
+  try {
+    var url = 'https://drive.google.com/uc?export=download&confirm=t&id='
+      + encodeURIComponent(fileId);
+    var resp = UrlFetchApp.fetch(url, {muteHttpExceptions:true, followRedirects:true});
+    if (resp.getResponseCode() === 200) {
+      var isi = resp.getContentText('UTF-8');
+      if (isi && isi.length <= UKURAN_MAKS_BYTE) {
+        if (isi.charCodeAt(0) === 0xFEFF) isi = isi.substring(1);
+        return validasiWaliTeks_(isi);
+      }
+    }
+  } catch (e2) {}
+  return null;
+}
+function paketWaliDibagikan_() {
+  var hasil = [];
+  var it = DriveApp.getFilesByName(NAMA_FILE_PAKET_WALI);
+  while (it.hasNext()) {
+    var f = it.next();
+    try {
+      if (f.isTrashed() || f.getSize() > UKURAN_MAKS_BYTE) continue;
+      var o = f.getOwner();
+      var emailPemilik = o ? String(o.getEmail()).toLowerCase() : '';
+      if (!emailPemilik || emailPemilik === EMAIL_PEMILIK) continue;
+      var teks = bacaDanValidasiWali_(f);
+      if (!teks) continue;
+      var isi = JSON.parse(teks);
+      if (String(isi.oleh || '').toLowerCase() !== emailPemilik) continue;
+      var adaHash = (isi.anak || []).some(function(e) { return e && e.hash; });
+      if (!adaHash) continue;
+      hasil.push(teks);
+    } catch (e) {}
+  }
+  return hasil;
+}
+function paketWaliMilikSekolah_() {
+  var it = DriveApp.getFilesByName(NAMA_FILE_PAKET_WALI), kandidat = [];
+  while (it.hasNext()) {
+    var f = it.next();
+    try {
+      if (f.isTrashed() || f.getSize() > UKURAN_MAKS_BYTE) continue;
+      var o = f.getOwner();
+      if (!o || String(o.getEmail()).toLowerCase() !== EMAIL_PEMILIK) continue;
+      kandidat.push(f);
+    } catch (e) {}
+  }
+  kandidat.sort(function(a,b){ return b.getLastUpdated().getTime() - a.getLastUpdated().getTime(); });
+  for (var i = 0; i < Math.min(kandidat.length, 20); i++) {
+    var teks = bacaDanValidasiWali_(kandidat[i]);
+    if (teks) return teks;
+  }
+  return null;
+}
+function validasiWaliObjek_(obj) {
+  try {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    if (obj.app !== APP_WALI_ID) return null;
+    if (!Array.isArray(obj.anak)) return null;
+    return JSON.stringify(obj);
+  } catch (e) { return null; }
+}
+function validasiWaliTeks_(teks) {
+  try {
+    var data = JSON.parse(teks);
+    return validasiWaliObjek_(data) ? teks : null;
+  } catch (e) { return null; }
+}
+function bacaDanValidasiWali_(file) {
+  try {
+    if (file.getSize() > UKURAN_MAKS_BYTE) return null;
+    var teks = file.getBlob().getDataAsString('UTF-8');
+    if (!teks) return null;
+    if (teks.charCodeAt(0) === 0xFEFF) teks = teks.substring(1);
+    return validasiWaliTeks_(teks);
+  } catch (err) { return null; }
 }
 
 function validasiObjek_(obj) {

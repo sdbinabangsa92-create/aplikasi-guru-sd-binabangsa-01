@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
+<link rel="icon" type="image/svg+xml" href="logo-siswa.svg">
+<link rel="apple-touch-icon" href="logo-siswa.svg">
+<title>Portal Wali Murid SD Bina Bangsa 01</title>
+<style>
+  :root{
+    --hijau:#14532d; --hijau2:#166534; --hijau-muda:#dcfce7; --hijau-lembut:#f0fdf4;
+    --emas:#d4a017; --emas-muda:#fef3c7; --teks:#1f2937; --redup:#6b7280;
+    --garis:#d1d5db; --merah:#b91c1c; --merah-muda:#fee2e2; --putih:#ffffff;
+    --radius:16px; --bayangan:0 2px 10px rgba(20,83,45,.12);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    background:#f3f7f0; color:var(--teks); font-size:17px; line-height:1.5;
+  }
+  .bungkus{max-width:720px;margin:0 auto;padding:0 14px 110px}
+  header.kepala{
+    background:linear-gradient(135deg,var(--hijau) 0%,var(--hijau2) 70%,#15803d 100%);
+    color:#fff; border-bottom:5px solid var(--emas);
+    padding:20px 16px 16px; text-align:center;
+  }
+  .logo{
+    display:block;width:min(132px,42vw);height:auto;margin:0 auto 8px;
+    border-radius:18px;border:3px solid #fff;background:#c9ddca;
+    box-shadow:0 3px 12px rgba(0,0,0,.22);
+  }
+  header.kepala h1{margin:0;font-size:23px;line-height:1.25}
+  header.kepala .motto{margin:4px 0 0;color:var(--emas-muda);font-style:italic;font-size:15px}
+  .kartu{
+    background:var(--putih);border:1px solid #e5e7eb;border-radius:var(--radius);
+    box-shadow:var(--bayangan);padding:18px;margin:16px 0;
+  }
+  h2.judul{margin:18px 2px 6px;font-size:22px;color:var(--hijau)}
+  h3{margin:0 0 8px;color:var(--hijau)}
+  p{margin:8px 0}
+  .kecil{font-size:14px;color:var(--redup)}
+  .tengah{text-align:center}
+  label{display:block;font-weight:700;margin:14px 0 6px;color:var(--hijau)}
+  input[type="text"],input[type="tel"],select{
+    width:100%;font-size:18px;padding:14px;border:2px solid var(--garis);
+    border-radius:12px;background:#fff;color:var(--teks);font-family:inherit;
+  }
+  input:focus,select:focus{outline:3px solid var(--emas-muda);border-color:var(--emas)}
+  .tombol{
+    display:block;width:100%;min-height:56px;padding:14px 16px;margin:12px 0;
+    font-size:18px;font-weight:700;font-family:inherit;text-align:center;
+    border:none;border-radius:14px;cursor:pointer;text-decoration:none;
+    background:var(--hijau2);color:#fff;
+  }
+  .tombol:active{transform:scale(.99)}
+  .tombol:disabled{opacity:.55;cursor:wait}
+  .tombol.emas{background:var(--emas);color:#3f2d00}
+  .tombol.terang{background:var(--hijau-muda);color:var(--hijau)}
+  .tombol.garis{background:#fff;color:var(--hijau);border:2px solid var(--hijau2)}
+  .tombol.merah{background:#fff;color:var(--merah);border:2px solid var(--merah)}
+  .pesan{border-radius:12px;padding:14px;margin:14px 0;font-size:16px}
+  .pesan.salah{background:var(--merah-muda);color:var(--merah);border:1px solid #fca5a5}
+  .pesan.info{background:var(--emas-muda);color:#713f12;border:1px solid #fcd34d}
+  .pesan.bagus{background:var(--hijau-muda);color:var(--hijau);border:1px solid #86efac}
+  .sembunyi{display:none !important}
+  .lencana{
+    display:inline-block;background:var(--hijau-muda);color:var(--hijau);
+    border-radius:999px;padding:2px 12px;font-size:14px;font-weight:700;margin:2px 4px 2px 0;
+  }
+  .lencana.emas{background:var(--emas-muda);color:#713f12}
+  .lencana.sudah{background:var(--hijau2);color:#fff}
+  .lencana.belum{background:var(--emas-muda);color:#713f12}
+  .daftar-item{
+    background:#fff;border:1px solid #e5e7eb;border-radius:var(--radius);
+    box-shadow:var(--bayangan);padding:16px;margin:12px 0;width:100%;
+    text-align:left;font-family:inherit;font-size:17px;color:var(--teks);
+  }
+  .daftar-item .judul-item{font-size:19px;font-weight:800;color:var(--hijau);margin-bottom:4px}
+  .ringkasan{display:flex;gap:10px;margin:14px 0}
+  .kotak-ringkas{
+    flex:1;background:#fff;border:1px solid #e5e7eb;border-top:5px solid var(--emas);
+    border-radius:14px;box-shadow:var(--bayangan);padding:14px 8px;text-align:center;
+  }
+  .kotak-ringkas .angka{font-size:28px;font-weight:800;color:var(--hijau);line-height:1.15}
+  .kotak-ringkas .ket{font-size:14px;color:var(--redup)}
+  nav.bawah{
+    position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;
+    border-top:2px solid var(--emas);box-shadow:0 -2px 12px rgba(0,0,0,.12);
+    display:flex;max-width:720px;margin:0 auto;
+  }
+  nav.bawah button{
+    flex:1;background:none;border:none;font-family:inherit;cursor:pointer;
+    padding:8px 2px calc(10px + env(safe-area-inset-bottom));font-size:13px;font-weight:700;color:var(--redup);
+  }
+  nav.bawah button .ikon{display:block;font-size:24px;line-height:1.2}
+  nav.bawah button.aktif{color:var(--hijau);background:var(--hijau-lembut)}
+  .tblwrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid #e5e7eb;padding:8px;text-align:left;vertical-align:top}
+  th{background:var(--hijau-lembut);color:var(--hijau)}
+  ul.clean{list-style:none;margin:0;padding:0}
+  ul.clean li{padding:10px 0;border-bottom:1px solid #eef2ee}
+  ul.clean li:last-child{border-bottom:none}
+  .bar-row{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .bar-row .nama-mapel{flex:0 0 38%;font-size:15px}
+  .bar-row .bar{flex:1;background:#e5e7eb;border-radius:999px;height:14px;overflow:hidden}
+  .bar-row .bar i{display:block;height:100%;background:var(--hijau2);border-radius:999px}
+  .bar-row .bar i.low{background:var(--emas)}
+  .modal-latar{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;
+    display:flex;align-items:center;justify-content:center;padding:18px;
+  }
+  .modal{background:#fff;border-radius:18px;padding:22px;max-width:460px;width:100%}
+  .modal h3{font-size:20px}
+  .memuat{text-align:center;padding:44px 16px;color:var(--hijau);font-size:19px;font-weight:700}
+  .putar{
+    width:46px;height:46px;margin:0 auto 14px;border-radius:50%;
+    border:6px solid var(--hijau-muda);border-top-color:var(--hijau2);
+    animation:putar 0.9s linear infinite;
+  }
+  @keyframes putar{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header class="kepala">
+  <img class="logo" src="logo-siswa.svg" alt="Lambang SD Bina Bangsa 01" width="640" height="617">
+  <h1>Portal Wali Murid<br>SD Bina Bangsa 01</h1>
+  <p class="motto">Excellent &amp; Trustworthy</p>
+</header>
+
+<main class="bungkus">
+
+  <!-- Memuat -->
+  <section id="layar-memuat" class="memuat sembunyi">
+    <div class="putar" aria-hidden="true"></div>
+    <div id="teks-memuat">Memuat…</div>
+  </section>
+
+  <!-- Login orang tua -->
+  <section id="layar-login">
+    <div class="kartu">
+      <h3 class="tengah" style="font-size:24px">Portal Wali Murid</h3>
+      <p class="tengah kecil">Halaman ini khusus untuk orang tua/wali murid.
+        Bapak/Ibu hanya melihat perkembangan anak Bapak/Ibu sendiri.</p>
+      <div id="pesan-login"></div>
+      <form id="form-login">
+        <label for="input-nama">Nama Anak</label>
+        <input type="text" id="input-nama" placeholder="Nama lengkap anak" autocomplete="off">
+        <label for="input-kelas">Kelas Anak</label>
+        <select id="input-kelas"></select>
+        <label for="input-nisn">NISN Anak</label>
+        <input type="tel" id="input-nisn" placeholder="Nomor NISN anak" inputmode="numeric" autocomplete="off">
+        <button class="tombol emas" id="btn-masuk" type="submit" style="font-size:22px">Masuk</button>
+      </form>
+      <p class="kecil">Isi nama, kelas, dan NISN persis seperti yang tercatat di data sekolah.
+        Bila lupa NISN, tanyakan kepada guru kelas. NISN bukan kata sandi rahasia,
+        jadi jangan bagikan data anak Bapak/Ibu kepada orang lain.</p>
+    </div>
+  </section>
+
+  <!-- Portal utama -->
+  <section id="layar-utama" class="sembunyi">
+    <div id="pesan-utama"></div>
+    <div id="tab-beranda" class="tab"></div>
+    <div id="tab-nilai" class="tab sembunyi"></div>
+    <div id="tab-absensi" class="tab sembunyi"></div>
+    <div id="tab-tugas" class="tab sembunyi"></div>
+    <div id="tab-lainnya" class="tab sembunyi"></div>
+  </section>
+</main>
+
+<nav class="bawah sembunyi" id="nav-bawah" aria-label="Navigasi utama">
+  <button type="button" data-tab="beranda" class="aktif"><span class="ikon">🏠</span>Beranda</button>
+  <button type="button" data-tab="nilai"><span class="ikon">⭐</span>Nilai</button>
+  <button type="button" data-tab="absensi"><span class="ikon">✅</span>Absensi</button>
+  <button type="button" data-tab="tugas"><span class="ikon">📚</span>Tugas</button>
+  <button type="button" data-tab="lainnya"><span class="ikon">👨‍👩‍👧</span>Lainnya</button>
+</nav>
+
+<div id="modal" class="modal-latar sembunyi" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h3 id="modal-judul"></h3>
+    <p id="modal-isi"></p>
+    <button class="tombol" type="button" id="modal-ya">Ya</button>
+    <button class="tombol garis" type="button" id="modal-tidak">Batal</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Alamat tetap penyedia data Portal Wali Murid (Google Apps Script
+   milik akun sekolah, sama dengan endpoint Aplikasi Siswa). Orang tua
+   cukup membuka wali.html ini dan masuk dengan nama anak, kelas, dan
+   NISN — tanpa email, tanpa kode dari guru, dan tanpa pilihan peran
+   guru. Server memeriksa nama+kelas+NISN terhadap hash di paket wali
+   yang diterbitkan guru dari Aplikasi Guru, lalu mengembalikan HANYA
+   data anak yang cocok. Salah nama/kelas/NISN tidak bisa masuk. */
+const WALI_ENDPOINT = "https://script.google.com/macros/s/AKfycbweY57QRjJMlBQx6s_scZ7BQSfUUVkoxgmlyChpRsVVuAfDodqDywBZK2GmlZaQqJSo-g/exec";
+
+/* === FUNGSI MURNI MULAI (tanpa DOM, bisa diuji dengan node) === */
+const DAFTAR_KELAS = [];
+for (let t = 1; t <= 6; t++) for (const h of ["A","B","C","D"]) DAFTAR_KELAS.push(t + h);
+
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function formatTanggal(iso){
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  return d.toLocaleDateString("id-ID", { day:"numeric", month:"long", year:"numeric" });
+}
+function formatTanggalWaktu(iso){
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  return d.toLocaleString("id-ID", { day:"numeric", month:"long", year:"numeric", hour:"2-digit", minute:"2-digit" });
+}
+const KET_ABSEN = { H:"Hadir", S:"Sakit", I:"Izin", A:"Alpa" };
+
+function daftarMapelSnapshot(snap){
+  const hasil = (snap.mapelNilai && snap.mapelNilai.length)
+    ? snap.mapelNilai.slice() : [];
+  (snap.nilaiPertemuan || []).forEach(p => {
+    if (p.mapel && hasil.indexOf(p.mapel) < 0) hasil.push(p.mapel);
+  });
+  return hasil;
+}
+function nilaiPerMapelSnapshot(snap){
+  const hasil = {};
+  daftarMapelSnapshot(snap).forEach(m => {
+    hasil[m] = (snap.nilaiPertemuan || [])
+      .filter(p => p.mapel === m)
+      .slice().sort((a,b) => (a.pertemuan || 0) - (b.pertemuan || 0));
+  });
+  return hasil;
+}
+function grafikPertemuanHtml(list, kkm){
+  if (!list.length) return '<p class="kecil">Belum ada nilai pertemuan.</p>';
+  const w = 320, h = 120, pad = 26;
+  const titik = list.map((p,i) => {
+    const x = list.length === 1 ? w/2 : pad + i*(w-2*pad)/(list.length-1);
+    const y = h - pad - (Math.max(0, Math.min(100, Number(p.nilai) || 0))/100)*(h-2*pad);
+    return [x, y, p];
+  });
+  const yKkm = h - pad - ((Number(kkm) || 75)/100)*(h-2*pad);
+  const garis = titik.map(t => t[0].toFixed(1) + "," + t[1].toFixed(1)).join(" ");
+  return '<svg viewBox="0 0 ' + w + " " + h + '" style="width:100%;max-width:520px;background:#f4faf5;border:1px solid #d1d5db;border-radius:12px" role="img" aria-label="Grafik nilai per pertemuan">'
+    + '<line x1="' + pad + '" y1="' + yKkm.toFixed(1) + '" x2="' + (w-pad) + '" y2="' + yKkm.toFixed(1) + '" stroke="#d4a017" stroke-dasharray="5 4"/>'
+    + '<text x="' + (w-pad) + '" y="' + (yKkm-4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#92400e">KKM ' + esc(kkm) + "</text>"
+    + '<line x1="' + pad + '" y1="' + (h-pad) + '" x2="' + (w-pad) + '" y2="' + (h-pad) + '" stroke="#b9d2bf"/>'
+    + (list.length > 1
+        ? '<polyline points="' + garis + '" fill="none" stroke="#166534" stroke-width="3" stroke-linejoin="round"/>'
+        : "")
+    + titik.map(t =>
+        '<circle cx="' + t[0].toFixed(1) + '" cy="' + t[1].toFixed(1) + '" r="5" fill="#166534"/>'
+        + '<text x="' + t[0].toFixed(1) + '" y="' + (t[1]-10).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">' + esc(t[2].nilai) + "</text>"
+        + '<text x="' + t[0].toFixed(1) + '" y="' + (h-6) + '" text-anchor="middle" font-size="11" fill="#6b7280">P' + esc(t[2].pertemuan) + "</text>"
+      ).join("")
+    + "</svg>";
+}
+function berandaHtml(snap){
+  const a = snap.anak || {};
+  const per = nilaiPerMapelSnapshot(snap);
+  const total = (snap.nilaiPertemuan || []).length;
+  const tugasJalan = (snap.tugas || []).filter(t => t.status !== "Selesai").length;
+  const terakhir = daftarMapelSnapshot(snap).map(m => {
+    const l = per[m];
+    return [m, l.length ? l[l.length-1] : null];
+  });
+  return '<h2 class="judul">Beranda Anak</h2>'
+    + '<p class="kecil">Perkembangan ' + esc(a.nama) + " • Kelas " + esc(a.kelas)
+    + " • SD Bina Bangsa 01</p>"
+    + '<div class="ringkasan">'
+    + '<div class="kotak-ringkas"><div class="angka">' + total + '</div><div class="ket">Pertemuan sudah dinilai</div></div>'
+    + '<div class="kotak-ringkas"><div class="angka">' + esc(KET_ABSEN[snap.absenHariIni] || "–") + '</div><div class="ket">Kehadiran terakhir</div></div>'
+    + '<div class="kotak-ringkas"><div class="angka">' + tugasJalan + '</div><div class="ket">Tugas &amp; PR berjalan</div></div>'
+    + "</div>"
+    + '<div class="kartu"><h3>Nilai pertemuan terakhir per mata pelajaran</h3>'
+    + (terakhir.length ? terakhir.map(x =>
+        '<div class="bar-row"><span class="nama-mapel">' + esc(x[0]) + "</span>"
+        + '<span class="bar"><i class="' + (x[1] && x[1].nilai < snap.kkm ? "low" : "")
+        + '" style="width:' + (x[1] ? Math.max(0, Math.min(100, Number(x[1].nilai) || 0)) : 0) + '%"></i></span>'
+        + "<b>" + (x[1] ? esc(x[1].nilai) + " (P" + esc(x[1].pertemuan) + ")" : "—") + "</b></div>"
+      ).join("") : '<p class="kecil">Belum ada nilai.</p>')
+    + '<p class="kecil">Data diterbitkan guru pada ' + esc(formatTanggalWaktu(snap.diterbitkanPada))
+    + ". Nilai ditampilkan per pertemuan, bukan digabung menjadi satu.</p></div>"
+    + '<div class="kartu"><h3>Catatan guru terbaru</h3>'
+    + ((snap.catatan || []).length
+        ? '<ul class="clean">' + snap.catatan.slice(0,3).map(c =>
+            "<li>" + esc(c.isi) + '<br><span class="kecil">' + esc(c.tgl) + "</span></li>").join("") + "</ul>"
+        : '<p class="kecil">Belum ada catatan guru.</p>')
+    + '<button class="tombol terang" type="button" data-ke-tab="nilai">⭐ Lihat Nilai &amp; Perkembangan</button>'
+    + '<button class="tombol terang" type="button" data-ke-tab="lainnya">📖 Catatan, Les Membaca &amp; Agenda</button>'
+    + "</div>";
+}
+function nilaiHtml(snap){
+  const per = nilaiPerMapelSnapshot(snap);
+  const mapel = daftarMapelSnapshot(snap);
+  return '<h2 class="judul">Nilai &amp; Perkembangan</h2>'
+    + '<p class="kecil">Nilai ' + esc((snap.anak || {}).nama)
+    + " per pertemuan untuk tiap mata pelajaran. KKM sekolah: " + esc(snap.kkm) + ".</p>"
+    + (mapel.length ? mapel.map(m => {
+        const list = per[m];
+        const awal = list.length ? list[0].nilai : null;
+        const akhir = list.length ? list[list.length-1].nilai : null;
+        const beda = (awal !== null && akhir !== null) ? akhir - awal : 0;
+        const rows = list.map((p,i) => {
+          const d = i === 0 ? "—"
+            : (p.nilai - list[i-1].nilai > 0 ? "▲ +" + (p.nilai - list[i-1].nilai)
+              : p.nilai - list[i-1].nilai < 0 ? "▼ " + (p.nilai - list[i-1].nilai) : "tetap");
+          return "<tr><td>Pertemuan " + esc(p.pertemuan) + "</td><td>" + esc(p.tanggal || "-")
+            + "</td><td>" + esc(p.materi || "-") + "</td><td>" + esc(p.jenis || "-")
+            + "</td><td><b>" + esc(p.nilai) + "</b>"
+            + (p.nilai < snap.kkm ? ' <span class="lencana emas">di bawah KKM</span>' : "")
+            + "</td><td>" + d + "</td></tr>";
+        }).join("");
+        return '<div class="kartu"><h3>' + esc(m) + "</h3>"
+          + (list.length
+              ? "<p>Nilai pertemuan terakhir: <b>" + esc(akhir)
+                + "</b> • Perkembangan sejak pertemuan pertama: <b>"
+                + (beda > 0 ? "naik +" + beda : beda < 0 ? "turun " + beda : "tetap")
+                + "</b></p>" + grafikPertemuanHtml(list, snap.kkm)
+              : '<p class="kecil">Belum ada nilai pertemuan untuk mata pelajaran ini.</p>')
+          + '<div class="tblwrap"><table><thead><tr><th>Pertemuan</th><th>Tanggal</th><th>Materi</th><th>Jenis</th><th>Nilai</th><th>Perubahan</th></tr></thead><tbody>'
+          + (rows || '<tr><td colspan="6">Belum ada data.</td></tr>')
+          + "</tbody></table></div></div>";
+      }).join("")
+      : '<div class="kartu tengah"><p><strong>Belum ada nilai yang diterbitkan guru.</strong></p></div>');
+}
+function absensiHtml(snap){
+  const daftar = (snap.absensi || []).slice()
+    .sort((a,b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+  const hitung = { H:0, S:0, I:0, A:0 };
+  daftar.forEach(a => { if (hitung[a.status] !== undefined) hitung[a.status]++; });
+  const rows = daftar.map(a =>
+    "<tr><td>" + esc(formatTanggal(a.tanggal) || a.tanggal) + "</td><td>"
+    + esc(KET_ABSEN[a.status] || a.status) + "</td></tr>").join("");
+  return '<h2 class="judul">Absensi</h2>'
+    + '<p class="kecil">Kehadiran ' + esc((snap.anak || {}).nama) + ".</p>"
+    + '<div class="ringkasan">'
+    + '<div class="kotak-ringkas"><div class="angka">' + hitung.H + '</div><div class="ket">Hadir</div></div>'
+    + '<div class="kotak-ringkas"><div class="angka">' + hitung.S + '</div><div class="ket">Sakit</div></div>'
+    + '<div class="kotak-ringkas"><div class="angka">' + hitung.I + '</div><div class="ket">Izin</div></div>'
+    + '<div class="kotak-ringkas"><div class="angka">' + hitung.A + '</div><div class="ket">Alpa</div></div>'
+    + "</div>"
+    + '<div class="kartu"><p>Kehadiran terakhir: <b>'
+    + esc(KET_ABSEN[snap.absenHariIni] || "belum dicatat") + "</b></p>"
+    + '<div class="tblwrap"><table><thead><tr><th>Tanggal</th><th>Kehadiran</th></tr></thead><tbody>'
+    + (rows || '<tr><td colspan="2">Riwayat absensi harian belum diterbitkan guru.</td></tr>')
+    + "</tbody></table></div></div>";
+}
+function tugasHtml(snap){
+  const daftar = snap.tugas || [];
+  return '<h2 class="judul">Tugas &amp; PR</h2>'
+    + '<p class="kecil">Tugas kelas ' + esc((snap.anak || {}).kelas) + ".</p>"
+    + (daftar.length ? daftar.map(t =>
+        '<div class="daftar-item"><div class="judul-item">' + esc(t.judul || "Tugas") + "</div>"
+        + (t.mapel ? '<span class="lencana">' + esc(t.mapel) + "</span>" : "")
+        + (t.tempo ? '<span class="lencana emas">📅 ' + esc(t.tempo) + "</span>" : "")
+        + '<span class="lencana ' + (t.status === "Selesai" ? "sudah" : "belum") + '">'
+        + esc(t.status || "Berlangsung") + "</span>"
+        + (t.isi ? "<p>" + esc(t.isi) + "</p>" : "")
+        + "</div>").join("")
+      : '<div class="kartu tengah"><p style="font-size:40px;margin:0">📭</p>'
+        + "<p><strong>Belum ada tugas yang diterbitkan guru.</strong></p></div>");
+}
+function lainnyaHtml(snap, nisnMasuk){
+  const a = snap.anak || {};
+  return '<h2 class="judul">Lainnya</h2>'
+    + '<div class="kartu"><h3>Catatan Guru</h3>'
+    + ((snap.catatan || []).length
+        ? '<ul class="clean">' + snap.catatan.map(c =>
+            "<li>" + esc(c.isi) + '<br><span class="kecil">' + esc(c.tgl) + "</span></li>").join("") + "</ul>"
+        : '<p class="kecil">Belum ada catatan guru.</p>')
+    + "</div>"
+    + '<div class="kartu"><h3>Les Membaca</h3>'
+    + ((snap.les || []).length
+        ? '<div class="tblwrap"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Tahap Membaca</th><th>Kemajuan</th></tr></thead><tbody>'
+          + snap.les.map(r =>
+              "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td><td>"
+              + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td></tr>").join("")
+          + "</tbody></table></div>"
+        : '<p class="kecil">Les membaca khusus kelas 1–3, atau datanya belum diterbitkan guru.</p>')
+    + "</div>"
+    + '<div class="kartu"><h3>Agenda Sekolah</h3>'
+    + ((snap.agenda || []).length
+        ? '<ul class="clean">' + snap.agenda.map(g =>
+            "<li><b>" + esc(g.judul) + '</b><br><span class="kecil">'
+            + esc(g.tgl) + " • " + esc(g.ket) + "</span></li>").join("") + "</ul>"
+        : '<p class="kecil">Belum ada agenda.</p>')
+    + "</div>"
+    + '<div class="kartu"><h3>Pengumuman</h3>'
+    + ((snap.pengumuman || []).length
+        ? '<ul class="clean">' + snap.pengumuman.map(p =>
+            "<li><b>" + esc(p.judul) + '</b><br><span class="kecil">'
+            + esc(p.isi) + "</span></li>").join("") + "</ul>"
+        : '<p class="kecil">Belum ada pengumuman.</p>')
+    + "</div>"
+    + '<div class="kartu"><h3>Profil Anak</h3>'
+    + '<div class="tblwrap"><table><tbody>'
+    + "<tr><th>Nama anak</th><td>" + esc(a.nama) + "</td></tr>"
+    + "<tr><th>Kelas</th><td>" + esc(a.kelas) + "</td></tr>"
+    + "<tr><th>NISN</th><td>" + esc(nisnMasuk || "") + "</td></tr>"
+    + "<tr><th>Sekolah</th><td>SD Bina Bangsa 01</td></tr>"
+    + "<tr><th>Data diterbitkan guru</th><td>" + esc(formatTanggalWaktu(snap.diterbitkanPada)) + "</td></tr>"
+    + "</tbody></table></div>"
+    + '<p class="kecil">Portal ini hanya menampilkan data anak Bapak/Ibu sendiri. '
+    + "Data terbaru tampil sesudah guru menerbitkan ulang dari Aplikasi Guru.</p>"
+    + '<button class="tombol terang" type="button" id="btn-muat-ulang">🔄 Muat Ulang Data Terbaru</button>'
+    + '<button class="tombol garis" type="button" id="btn-ganti-anak">✏️ Ganti Anak</button>'
+    + '<button class="tombol merah" type="button" id="btn-keluar">Keluar</button>'
+    + "</div>"
+    + '<p class="kecil tengah">Portal Wali Murid SD Bina Bangsa 01<br><em>Excellent &amp; Trustworthy</em></p>';
+}
+/* === FUNGSI MURNI SELESAI === */
+
+/* ---------- Penyimpanan lokal (hanya isian terakhir, bukan data anak) ---------- */
+const KUNCI_PROFIL = "wali_profil_terakhir";
+function simpanProfil(p){ try { localStorage.setItem(KUNCI_PROFIL, JSON.stringify(p)); } catch(e){} }
+function bacaProfil(){
+  try { const s = localStorage.getItem(KUNCI_PROFIL); return s ? JSON.parse(s) : null; }
+  catch(e){ return null; }
+}
+let profilMasuk = null;   // {nama, kelas, nisn} yang dipakai masuk
+let snapshot = null;      // data anak dari server, hanya di memori halaman
+
+/* ---------- Bantuan tampilan ---------- */
+const $ = id => document.getElementById(id);
+function tampilPesan(el, jenis, teks){
+  el.innerHTML = teks ? '<div class="pesan ' + jenis + '">' + esc(teks) + "</div>" : "";
+}
+function tampilLayar(nama){
+  for (const id of ["layar-memuat","layar-login","layar-utama"])
+    $(id).classList.toggle("sembunyi", id !== "layar-" + nama);
+  $("nav-bawah").classList.toggle("sembunyi", nama !== "utama");
+}
+let modalCallback = null;
+function konfirmasi(judul, isi, teksYa, callback){
+  $("modal-judul").textContent = judul;
+  $("modal-isi").textContent = isi;
+  $("modal-ya").textContent = teksYa || "Ya";
+  modalCallback = callback;
+  $("modal").classList.remove("sembunyi");
+}
+$("modal-ya").addEventListener("click", () => {
+  $("modal").classList.add("sembunyi");
+  const cb = modalCallback; modalCallback = null;
+  if (cb) cb();
+});
+$("modal-tidak").addEventListener("click", () => {
+  $("modal").classList.add("sembunyi"); modalCallback = null;
+});
+
+/* ---------- Ambil data anak dari server ---------- */
+async function ambilDataAnak(nama, kelas, nisn){
+  const respon = await fetch(WALI_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ aksi: "ambilWali", nama: nama, kelas: kelas, nisn: nisn }),
+    cache: "no-store"
+  });
+  if (!respon.ok) throw new Error("Server menjawab kode " + respon.status + ".");
+  let data;
+  try { data = await respon.json(); }
+  catch(e){ throw new Error("Data anak belum bisa dibaca. Coba lagi sebentar lagi."); }
+  return data;
+}
+
+/* ---------- Login orang tua ---------- */
+function isiPilihanKelas(){
+  $("input-kelas").innerHTML = DAFTAR_KELAS.map(k =>
+    '<option value="' + k + '">Kelas ' + k + "</option>").join("");
+}
+function tampilLogin(pesan, jenis){
+  tampilLayar("login");
+  tampilPesan($("pesan-login"), jenis || "salah", pesan || "");
+  const p = profilMasuk || bacaProfil();
+  if (p) {
+    $("input-nama").value = p.nama || "";
+    if (DAFTAR_KELAS.includes(String(p.kelas || "").toUpperCase()))
+      $("input-kelas").value = String(p.kelas).toUpperCase();
+    $("input-nisn").value = p.nisn || "";
+  }
+}
+
+$("form-login").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const nama = $("input-nama").value.trim().replace(/\s+/g, " ");
+  const kelas = String($("input-kelas").value || "").trim().toUpperCase();
+  const nisn = String($("input-nisn").value || "").replace(/\D/g, "");
+  if (!nama) { tampilPesan($("pesan-login"), "salah", "Tulis nama lengkap anak dulu, ya."); return; }
+  if (!DAFTAR_KELAS.includes(kelas)) {
+    tampilPesan($("pesan-login"), "salah", "Pilih kelas anak dulu, ya."); return;
+  }
+  if (nisn.length < 3) {
+    tampilPesan($("pesan-login"), "salah", "Tulis NISN anak (hanya angka), ya."); return;
+  }
+  const btn = $("btn-masuk");
+  btn.disabled = true; btn.textContent = "Memeriksa…";
+  try {
+    const data = await ambilDataAnak(nama, kelas, nisn);
+    if (!data || !data.ok || !data.snapshot) {
+      tampilPesan($("pesan-login"), "salah",
+        (data && data.pesan) ||
+        "Nama, kelas, atau NISN tidak cocok. Periksa ejaan nama seperti di data sekolah, lalu coba lagi.");
+      return;
+    }
+    profilMasuk = { nama: nama, kelas: kelas, nisn: nisn };
+    simpanProfil(profilMasuk);
+    snapshot = data.snapshot;
+    masukPortal("");
+  } catch (err) {
+    tampilPesan($("pesan-login"), "salah",
+      "Data anak belum bisa dimuat. Periksa internet Bapak/Ibu, lalu coba lagi. (" +
+      (err && err.message ? err.message : "gagal terhubung") + ")");
+  } finally {
+    btn.disabled = false; btn.textContent = "Masuk";
+  }
+});
+
+/* ---------- Portal utama ---------- */
+function pindahTab(nama){
+  for (const t of ["beranda","nilai","absensi","tugas","lainnya"])
+    $("tab-" + t).classList.toggle("sembunyi", t !== nama);
+  document.querySelectorAll("#nav-bawah button").forEach(b =>
+    b.classList.toggle("aktif", b.dataset.tab === nama));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("#nav-bawah button").forEach(b =>
+  b.addEventListener("click", () => pindahTab(b.dataset.tab)));
+
+function gambarSemua(){
+  $("tab-beranda").innerHTML = berandaHtml(snapshot);
+  $("tab-nilai").innerHTML = nilaiHtml(snapshot);
+  $("tab-absensi").innerHTML = absensiHtml(snapshot);
+  $("tab-tugas").innerHTML = tugasHtml(snapshot);
+  $("tab-lainnya").innerHTML = lainnyaHtml(snapshot, profilMasuk ? profilMasuk.nisn : "");
+  document.querySelectorAll("[data-ke-tab]").forEach(b =>
+    b.addEventListener("click", () => pindahTab(b.dataset.keTab)));
+  const muat = $("btn-muat-ulang");
+  if (muat) muat.addEventListener("click", muatUlang);
+  const ganti = $("btn-ganti-anak");
+  if (ganti) ganti.addEventListener("click", () => {
+    snapshot = null;
+    tampilLogin("Isi nama, kelas, dan NISN anak yang lain, lalu tekan Masuk.", "info");
+  });
+  const keluar = $("btn-keluar");
+  if (keluar) keluar.addEventListener("click", () =>
+    konfirmasi("Keluar dari Portal Wali Murid?",
+      "Data anak tidak disimpan di HP ini. Bapak/Ibu bisa masuk lagi dengan nama, kelas, dan NISN anak.",
+      "Ya, Keluar", () => {
+        snapshot = null;
+        tampilLogin("", "info");
+      }));
+}
+function masukPortal(catatan){
+  tampilLayar("utama");
+  tampilPesan($("pesan-utama"), "info", catatan || "");
+  gambarSemua();
+  pindahTab("beranda");
+}
+async function muatUlang(){
+  if (!profilMasuk) { tampilLogin("", "info"); return; }
+  tampilLayar("memuat");
+  $("teks-memuat").textContent = "Memuat data anak terbaru…";
+  try {
+    const data = await ambilDataAnak(profilMasuk.nama, profilMasuk.kelas, profilMasuk.nisn);
+    if (!data || !data.ok || !data.snapshot) {
+      snapshot = null;
+      tampilLogin((data && data.pesan) ||
+        "Data anak belum bisa dimuat. Coba masuk lagi.", "salah");
+      return;
+    }
+    snapshot = data.snapshot;
+    masukPortal("Data anak terbaru sudah dimuat.");
+  } catch (err) {
+    masukPortal("Data terbaru belum bisa dimuat, yang tampil data sebelumnya. Periksa internet lalu coba lagi.");
+  }
+}
+
+/* ---------- Mulai ---------- */
+isiPilihanKelas();
+tampilLogin("", "info");
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+    .then(reg => reg.update()).catch(() => {});
+}
+</script>
+</body>
+</html>

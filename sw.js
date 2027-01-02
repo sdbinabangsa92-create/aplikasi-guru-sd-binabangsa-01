@@ -1,13 +1,13 @@
 /* Service worker: hanya menyimpan aset statis aplikasi.
    Data sekolah TIDAK disimpan di cache ini (data ada di Google Drive/localStorage).
-   Berkas inti aplikasi (index.html, app-github.js, config.js, siswa.html)
+   Berkas inti aplikasi (index.html, app-github.js, config.js, siswa.html, wali.html)
    selalu diambil versi terbaru dari jaringan lebih dulu (network-first),
    cache hanya cadangan saat offline, agar perbaikan fitur langsung tampil. */
-var CACHE = "guru-bina-bangsa-01-v39";
+var CACHE = "guru-bina-bangsa-01-v40";
 var ASSETS = [
   "./", "./index.html", "./config.js", "./app-github.js", "./offline.html",
-  "./manifest.webmanifest", "./sekolah.html", "./siswa.html", "./logo-siswa.svg"];
-var INTI = ["/", "/index.html", "/app-github.js", "/config.js", "/siswa.html", "/sekolah.html"];
+  "./manifest.webmanifest", "./sekolah.html", "./siswa.html", "./wali.html", "./logo-siswa.svg"];
+var INTI = ["/", "/index.html", "/app-github.js", "/config.js", "/siswa.html", "/wali.html", "/sekolah.html"];
 function berkasInti(url) {
   return INTI.some(function (p) { return url.pathname === p || url.pathname.endsWith(p); });
 }

@@ -17,7 +17,7 @@ function $(id){return document.getElementById(id)}
 function nowISO(){return new Date().toISOString()}
 function fmtTime(iso){if(!iso)return"belum pernah";try{return new Date(iso).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}catch(e){return iso}}
 function setStatus(t){var e=$("syncStatus");if(e)e.textContent=t;var e2=$("driveStatusText");if(e2)e2.textContent=t}
-function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],mapelTambahan:[],siswaApp:{fileId:"",garamKelas:{},paketTerbit:null},tugasPengumpulan:[],contoh:false,dataBersih:2}}
+function emptyDB(){return{version:1,updatedAt:nowISO(),updatedBy:"",kkm:75,users:[],siswa:[],jurnal:[],catatan:[],agenda:[],tugas:[],inventaris:[],pengumuman:[],paketSoal:[],cepatPribadi:{},nilaiPertemuan:[],waliLinks:[],absenRiwayat:[],mapelTambahan:[],siswaApp:{fileId:"",garamKelas:{},paketTerbit:null},waliApp:{fileId:"",garamKelas:{},paketTerbit:null},tugasPengumpulan:[],contoh:false,dataBersih:2}}
 function sampleDB(){return emptyDB()}
 
 /* ---------- pembersihan data contoh bawaan (sekali, ditandai dataBersih) ----------
@@ -75,7 +75,7 @@ function bersihkanDataContoh(paksa){
 function applyDB(){
   var _dibuangContoh=bersihkanDataContoh(false);
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
-  pastikanSiswaAppDB();
+  pastikanSiswaAppDB();pastikanWaliAppDB();
   siswa=DB.siswa||[];jurnal=DB.jurnal||[];catatan=DB.catatan||[];agenda=DB.agenda||[];
   tugas=DB.tugas||[];inventaris=DB.inventaris||[];pengumuman=DB.pengumuman||[];paketSoal=DB.paketSoal||[];
   state.kkm=DB.kkm||75;
@@ -84,7 +84,7 @@ function applyDB(){
 }
 function collectDB(){
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];
-  pastikanSiswaAppDB();
+  pastikanSiswaAppDB();pastikanWaliAppDB();
   DB.siswa=siswa;DB.jurnal=jurnal;DB.catatan=catatan;DB.agenda=agenda;DB.tugas=tugas;
   DB.inventaris=inventaris;DB.pengumuman=pengumuman;DB.paketSoal=paketSoal;DB.kkm=state.kkm;
   if(me){DB.cepatPribadi=DB.cepatPribadi||{};DB.cepatPribadi[me.email]=cepat}
@@ -802,7 +802,7 @@ function kartuKelolaMapel(kelasAwal){
 }
 function pastikanDB(){
   DB.nilaiPertemuan=DB.nilaiPertemuan||[];DB.waliLinks=DB.waliLinks||[];DB.absenRiwayat=DB.absenRiwayat||[];DB.mapelTambahan=DB.mapelTambahan||[];
-  pastikanSiswaAppDB();
+  pastikanSiswaAppDB();pastikanWaliAppDB();
   return DB;
 }
 function migrasiNilaiLama(){
@@ -862,7 +862,7 @@ function snapshotAnak(s,link){
       .map(function(p){return{kelas:p.kelas,mapel:p.mapel,pertemuan:p.pertemuan,tanggal:p.tanggal,materi:p.materi,jenis:p.jenis,nilai:p.nilai[s.nisn]}}),
     absensi:DB.absenRiwayat.filter(function(a){return a.nisn===s.nisn}),
     absenHariIni:s.absen,
-    catatan:catatan.filter(function(c){return String(c.siswa).indexOf(nama)===0}),
+    catatan:catatan.filter(function(c){var cs=String(c.siswa||"");return cs===nama||cs===nama+" ("+s.kelas+")"}),
     tugas:tugas.filter(function(t){return t.kelas===s.kelas}),
     agenda:agenda.filter(function(a){return !/rapat guru/i.test(a.judul)}),
     pengumuman:pengumuman,
@@ -960,8 +960,11 @@ VIEWS.wali=function(){
      +"<button class='btn small ghost' onclick=\"unduhSnapshotWali('"+esc(s.nisn)+"')\">Unduh File</button> "
      +"<button class='btn small ghost' onclick=\"salinUndanganWali('"+esc(s.nisn)+"')\">Salin WA</button></td></tr>";
   }).join("");
-  $("main").innerHTML=head("Akses Wali Murid","Satu akun wali murid hanya untuk satu anak. Wali masuk dengan email pribadi + NISN anak + kode penghubung dari guru, dan hanya melihat data anaknya sendiri.")
-   +'<div class="card"><h3>Cara menghubungkan wali</h3><ol style="margin:6px 0 0;padding-left:20px;line-height:1.7">'
+  $("main").innerHTML=head("Akses Wali Murid","Portal Wali Murid adalah alamat khusus orang tua, terpisah dari Aplikasi Guru. Orang tua masuk cukup dengan nama anak, kelas, dan NISN, dan hanya melihat data anaknya sendiri.")
+   +kartuPortalWali()
+   +'<div class="card"><h3>Cara lama (email + kode penghubung)</h3>'
+   +'<p class="mut">Cara lama di bawah ini tetap bisa dipakai bila diperlukan. Untuk orang tua, cara yang dianjurkan sekarang adalah Portal Wali Murid di kartu atas: tanpa email, tanpa kode dari guru.</p>'
+   +'<h4>Cara menghubungkan wali (cara lama)</h4><ol style="margin:6px 0 0;padding-left:20px;line-height:1.7">'
    +'<li>Ketuk <b>Buat Kode</b> pada baris siswa.</li>'
    +'<li>Isi <b>email pribadi wali</b> (satu email untuk satu anak; kakak-beradik memakai email berbeda).</li>'
    +'<li>Ketuk <b>Terbitkan &amp; Bagikan</b>: aplikasi membuat file data khusus anak itu dan membagikannya ke email wali. Ulangi tombol ini setiap ada nilai/absensi baru supaya data wali terbaru.</li>'
@@ -1330,7 +1333,7 @@ window.simpanNilaiPertemuan=function(){
   if(!jml){toast("Isi minimal satu nilai siswa");return}
   simpanPertemuan({id:"p-"+kelas+"-"+mapel+"-"+pert,kelas:kelas,mapel:mapel,pertemuan:pert,
     tanggal:$("npTanggal").value,materi:$("npMateri").value.trim(),jenis:$("npJenis").value,nilai:nilai});
-  state.nilaiMsg="Nilai "+mapel+" kelas "+kelas+" pertemuan "+pert+" tersimpan ("+jml+" siswa). Terbitkan ulang file wali di menu Akses Wali Murid agar orang tua melihatnya.";
+  state.nilaiMsg="Nilai "+mapel+" kelas "+kelas+" pertemuan "+pert+" tersimpan ("+jml+" siswa). Ketuk Terbitkan Portal Wali Murid di menu Akses Wali Murid agar orang tua melihatnya.";
   state.nilaiErr=false;go("nilai");toast("Nilai pertemuan tersimpan");
 };
 window.koreksiPertemuan=function(kelas,mapel,pert){
@@ -2404,7 +2407,7 @@ function kartuGabungHasil(){
       +'<div class="tblwrap"><table><thead><tr><th>Siswa</th><th>Latihan &amp; nilai</th><th>Tugas terkumpul</th><th>Kecocokan</th></tr></thead><tbody>'
       +rows+'</tbody></table></div>'
       +'<button class="btn" onclick="gabungHasilSiswaDariPratinjau()"'+(cocok?"":" disabled")+'>Gabungkan Hasil yang Cocok</button>'
-      +'<p class="mut">Sesudah digabung, jangan lupa menerbitkan ulang snapshot wali di menu Akses Wali Murid agar wali melihat nilai baru anaknya.</p>'
+      +'<p class="mut">Sesudah digabung, jangan lupa ketuk Terbitkan Portal Wali Murid di menu Akses Wali Murid agar orang tua melihat nilai baru anaknya.</p>'
      :"")
    +'</div>';
 }
@@ -2692,6 +2695,340 @@ window.salinWaSiswa=function(kelas){
   salinTeksSiswa(teksWaSiswa(kelas),"Teks WA Aplikasi Siswa kelas "+kelas);
 };
 
+/* ===== PORTAL WALI MURID (alamat khusus orang tua: wali.html) =====
+   Orang tua TIDAK login ke Aplikasi Guru dan tidak memilih peran guru.
+   Mereka membuka wali.html dan masuk cukup dengan nama anak + kelas +
+   NISN seperti di Data Siswa — tanpa email, tanpa kode dari guru.
+   Yang diterbitkan ke Drive hanya paket-wali.json (anyone-with-link
+   reader + reader ke akun sekolah, sama seperti paket siswa) berisi,
+   per anak: hash PBKDF2 nama|kelas|NISN dan snapshot HANYA anak itu
+   (nilai per pertemuan, absensi, tugas, catatan, les membaca, agenda).
+   Tidak ada daftar nama/NISN polos dan NISN anak tidak ditulis polos
+   di snapshot. Endpoint server memeriksa hash dan mengembalikan hanya
+   snapshot anak yang cocok; salah nama/kelas/NISN ditolak tanpa data.
+   NISN bukan kata sandi rahasia: orang yang tahu nama, kelas, dan NISN
+   seorang anak secara teori bisa melihat data anak itu, jadi alamat
+   portal dan NISN jangan disebar ke umum. */
+var WALI_APP_ID="portal-wali-murid-sd-bina-bangsa-01";
+var PAKET_WALI_NAME="paket-wali.json";
+var WALI_URL="https://sdbinabangsa92-create.github.io/aplikasi-guru-sd-binabangsa-01/wali.html";
+var waliPortalState={msg:"",err:false,laporan:"",sibuk:""};
+
+function pastikanWaliAppDB(){
+  if(!DB)return DB;
+  if(!DB.waliApp||typeof DB.waliApp!=="object"||Array.isArray(DB.waliApp))
+    DB.waliApp={fileId:"",garamKelas:{},paketTerbit:null};
+  if(typeof DB.waliApp.fileId!=="string")
+    DB.waliApp.fileId=DB.waliApp.fileId?String(DB.waliApp.fileId):"";
+  if(!DB.waliApp.garamKelas||typeof DB.waliApp.garamKelas!=="object"||Array.isArray(DB.waliApp.garamKelas))
+    DB.waliApp.garamKelas={};
+  if(!DB.waliApp.paketTerbit||typeof DB.waliApp.paketTerbit!=="object"||Array.isArray(DB.waliApp.paketTerbit))
+    DB.waliApp.paketTerbit=null;
+  return DB;
+}
+/* Snapshot satu anak untuk Portal Wali Murid: memakai snapshotAnak yang
+   sama dengan portal lama, lalu membuang email wali, kode penghubung,
+   NISN polos, dan data pribadi yang tidak perlu tampil ke orang tua. */
+function snapshotPortalAnak(s){
+  var snap=snapshotAnak(s,{emailWali:"",kode:""});
+  delete snap.emailWali;delete snap.kode;delete snap.nisn;
+  if(snap.anak){delete snap.anak.nisn;delete snap.anak.tglLahir;delete snap.anak.ortu}
+  snap.absensi=(snap.absensi||[]).map(function(a){
+    return{tanggal:a.tanggal,status:a.status}});
+  snap.tugas=(snap.tugas||[]).map(function(t){
+    return{judul:String(t.judul||""),kelas:String(t.kelas||s.kelas),
+      mapel:String(t.mapel||""),tempo:String(t.tempo||""),
+      isi:String(t.isi||t.keterangan||""),status:String(t.status||"Berlangsung")}});
+  snap.les=(snap.les||[]).filter(function(r){
+    return r[0]===s.nama&&r[1]===s.kelas});
+  return snap;
+}
+/* Membangun payload paket wali dengan menggabung payload lama: entri
+   anak kelas yang tidak diampu guru ini dipertahankan persis, kelas
+   yang diampu dibangun ulang dari Data Siswa terbaru. opts:
+   {kelasList,siswaList,garamKelas,oleh,diterbitkanPada,snapshotUntuk}
+   — garamKelas dimutasi agar pemanggil menyimpannya ke DB. */
+function bangunPayloadWali(payloadLama,opts){
+  opts=opts||{};
+  var kelasList=opts.kelasList||[],siswaList=opts.siswaList||[],
+      garamKelas=opts.garamKelas||{};
+  var snapshotUntuk=opts.snapshotUntuk||snapshotPortalAnak;
+  var anakLama=(payloadLama&&Array.isArray(payloadLama.anak))
+    ?JSON.parse(JSON.stringify(payloadLama.anak)):[];
+  var entri=anakLama.filter(function(e){
+    return e&&kelasList.indexOf(String(e.kelas||"").toUpperCase())<0});
+  var laporan={kelas:{},totalAnak:0,kelasTanpaSiswa:[]};
+  var rantai=Promise.resolve();
+  kelasList.forEach(function(kelas){
+    rantai=rantai.then(function(){
+      var siswaKelas=siswaList.filter(function(s){
+        return s&&s.kelas===kelas&&nisnAngka(s.nisn)&&normalisasiNamaSiswa(s.nama)});
+      var tanpaNisn=siswaList.filter(function(s){
+        return s&&s.kelas===kelas&&!(nisnAngka(s.nisn)&&normalisasiNamaSiswa(s.nama))}).length;
+      if(!garamKelas[kelas]){
+        var lamaKelas=anakLama.filter(function(e){
+          return e&&String(e.kelas||"").toUpperCase()===kelas&&e.garam})[0];
+        if(lamaKelas)garamKelas[kelas]=String(lamaKelas.garam);
+      }
+      if(!garamKelas[kelas])garamKelas[kelas]=buatGaramKelas();
+      laporan.kelas[kelas]={anak:siswaKelas.length,tanpaNisn:tanpaNisn};
+      if(!siswaKelas.length)laporan.kelasTanpaSiswa.push(kelas);
+      return hashSemuaSiswa(siswaKelas,kelas,garamKelas[kelas],SISWA_ITER)
+       .then(function(hashes){
+         siswaKelas.forEach(function(s,i){
+           entri.push({hash:hashes[i],garam:garamKelas[kelas],iter:SISWA_ITER,
+             kelas:kelas,snapshot:snapshotUntuk(s)});
+         });
+       });
+    });
+  });
+  return rantai.then(function(){
+    entri.sort(function(a,b){
+      return String(a.kelas).localeCompare(String(b.kelas))||
+        String(a.snapshot&&a.snapshot.anak&&a.snapshot.anak.nama||"")
+          .localeCompare(String(b.snapshot&&b.snapshot.anak&&b.snapshot.anak.nama||""))});
+    laporan.totalAnak=entri.length;
+    return{payload:{app:WALI_APP_ID,version:1,
+      diterbitkanPada:opts.diterbitkanPada||nowISO(),oleh:opts.oleh||"",
+      anak:entri},laporan:laporan};
+  });
+}
+function teksWaWaliPortal(){
+  return "Assalamualaikum Bapak/Ibu Wali Murid SD Bina Bangsa 01.\n\n"
+   +"Sekarang Bapak/Ibu bisa memantau perkembangan anak (nilai per pertemuan, absensi, tugas, catatan guru, dan agenda) melalui Portal Wali Murid:\n"
+   +WALI_URL+"\n\n"
+   +"Cara masuk: buka alamat di atas, lalu isi nama lengkap anak, kelas anak, dan NISN anak seperti yang tercatat di data sekolah. Tidak perlu email dan tidak perlu kode dari guru. Bila lupa NISN, tanyakan kepada guru kelas.\n\n"
+   +"Bapak/Ibu hanya bisa melihat data anak Bapak/Ibu sendiri. Bila nama, kelas, atau NISN yang dimasukkan salah, portal tidak bisa dibuka. Terima kasih.";
+}
+function setWaliPortalMsg(msg,err,laporanHtml){
+  waliPortalState.msg=msg||"";waliPortalState.err=!!err;
+  if(laporanHtml!==undefined)waliPortalState.laporan=laporanHtml;
+  var el=$("waliPortalMsg");
+  if(el){el.className="result "+(err?"err":"ok");el.innerHTML=esc(waliPortalState.msg)
+    +(waliPortalState.laporan?"<br>"+waliPortalState.laporan:"");}
+}
+function kartuPortalWali(){
+  pastikanDB();
+  var kelasList=kelasDiampuSiswa();
+  var rows=kelasList.map(function(kelas){
+    var siswaKelas=siswa.filter(function(s){return s.kelas===kelas});
+    var bisaMasuk=siswaKelas.filter(function(s){
+      return nisnAngka(s.nisn)&&normalisasiNamaSiswa(s.nama)}).length;
+    return "<tr><td><b>"+esc(kelas)+"</b></td>"
+     +"<td>"+bisaMasuk+" dari "+siswaKelas.length+" anak bisa dibuka orang tuanya"
+     +(bisaMasuk<siswaKelas.length?"<br><span class='pill warn'>"+(siswaKelas.length-bisaMasuk)+" belum ada NISN/nama</span>":"")
+     +(bisaMasuk?"":"<br><span class='pill bad'>orang tua kelas ini belum bisa masuk</span>")+"</td></tr>";
+  }).join("");
+  var terbit=DB.waliApp.paketTerbit;
+  return '<div class="card"><h3>👨‍👩‍👧 Portal Wali Murid (alamat khusus orang tua)</h3>'
+   +'<p class="mut"><b>Satu alamat tetap khusus orang tua:</b> <b>'+WALI_URL+'</b>. '
+   +'Alamat ini terpisah dari Aplikasi Guru, jadi orang tua tidak login sebagai guru dan tidak memilih peran guru. '
+   +'Orang tua masuk cukup dengan <b>nama anak + kelas + NISN</b> — tanpa email, tanpa kode dari guru — '
+   +'dan hanya melihat data anaknya sendiri. Salah nama/kelas/NISN tidak bisa masuk.</p>'
+   +'<p class="mut">Ketuk <b>Terbitkan Portal Wali Murid</b> setiap ada nilai, absensi, tugas, atau catatan baru, '
+   +'supaya data yang dilihat orang tua selalu terbaru. Kelas guru lain yang sudah terbit tidak terhapus.</p>'
+   +(terbit&&terbit.diterbitkanPada
+     ?'<p class="mut">Terakhir diterbitkan: <b>'+esc(fmtTime(terbit.diterbitkanPada))+'</b> • '
+       +(Array.isArray(terbit.anak)?terbit.anak.length:0)+' anak dalam paket.</p>'
+     :'<p class="mut">Portal belum pernah diterbitkan dari data ini. Orang tua belum bisa masuk sampai guru menerbitkannya.</p>')
+   +'<div class="result err" style="display:block"><b>Penting, baca dulu:</b> NISN bukan kata sandi rahasia. '
+   +'Orang yang tahu nama, kelas, dan NISN seorang anak secara teori bisa melihat data anak itu di portal. '
+   +'Karena itu alamat portal cukup dibagikan ke orang tua siswa sekolah ini, dan NISN anak jangan disebar ke umum.</div>'
+   +'<div class="tblwrap" style="margin-top:12px"><table><thead><tr><th>Kelas</th><th>Anak yang bisa dibuka orang tuanya</th></tr></thead><tbody>'
+   +(rows||'<tr><td colspan="2">Tidak ada kelas dalam akses Anda.</td></tr>')
+   +'</tbody></table></div>'
+   +(mode!=="drive"
+     ?'<p class="mut"><b>Mode lokal/APK:</b> penerbitan langsung ke Drive hanya bisa dari versi web yang masuk dengan Google. Di sini Anda bisa mengunduh file paketnya sebagai cadangan.</p>':"")
+   +'<button class="btn" style="font-size:1.1rem;padding:14px 22px" onclick="terbitkanPortalWali()"'
+   +(waliPortalState.sibuk==="terbit"?" disabled":"")+'>'
+   +(waliPortalState.sibuk==="terbit"?"Menerbitkan…":"🚀 Terbitkan Portal Wali Murid")+'</button>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+   +'<button class="btn ghost" style="font-size:1rem;padding:12px 18px" onclick="salinWaWaliPortal()">💬 Salin Teks WA Orang Tua</button>'
+   +'<button class="btn ghost" onclick="unduhPaketWali()">Unduh '+PAKET_WALI_NAME+' (cadangan)</button></div>'
+   +(waliPortalState.msg
+     ?'<div id="waliPortalMsg" class="result '+(waliPortalState.err?"err":"ok")+'">'
+       +esc(waliPortalState.msg)+(waliPortalState.laporan?"<br>"+waliPortalState.laporan:"")+"</div>"
+     :'<div id="waliPortalMsg" class="result"></div>')
+   +'</div>';
+}
+/* Paket wali lama untuk digabung: dari catatan data ini dulu, lalu file
+   tercatat di Drive. GET publik endpoint tidak mengembalikan data wali,
+   jadi paket lama tidak diambil dari endpoint. Bila paket lama tercatat
+   tetapi tidak terbaca dan guru ini tidak mengampu semua kelas,
+   penerbitan dibatalkan agar kelas guru lain tidak terhapus. */
+function ambilPaketWaliLama(abaikanLama){
+  pastikanDB();
+  if(abaikanLama)return Promise.resolve(null);
+  if(DB.waliApp.paketTerbit&&DB.waliApp.paketTerbit.app===WALI_APP_ID)
+    return Promise.resolve(DB.waliApp.paketTerbit);
+  if(DB.waliApp.fileId){
+    return downloadJson(DB.waliApp.fileId).then(function(lama){
+      if(lama&&lama.app===WALI_APP_ID)return lama;
+      if(fullAccess())return null;
+      throw new Error("File paket wali yang tercatat bukan file Portal Wali Murid, jadi penerbitan dibatalkan agar data kelas guru lain tidak terhapus.");
+    },function(e){
+      if(fullAccess())return null;
+      throw new Error("Gagal membaca paket wali sebelumnya ("+e.message+"). Penerbitan dibatalkan agar kelas guru lain tidak terhapus; periksa koneksi lalu coba lagi.");
+    });
+  }
+  return findFile(PAKET_WALI_NAME,"application/json").then(function(f){
+    if(!f)return null;
+    return downloadJson(f.id).then(function(lama){
+      if(lama&&lama.app===WALI_APP_ID){DB.waliApp.fileId=f.id;return lama}
+      return null; /* file bernama sama tapi bukan milik portal ini: buat baru */
+    },function(){return null});
+  });
+}
+function siapkanPayloadWali(abaikanLama){
+  pastikanDB();
+  var kelasList=kelasDiampuSiswa();
+  if(!kelasList.length)return Promise.reject(new Error("Tidak ada kelas dalam akses Anda."));
+  return ambilPaketWaliLama(abaikanLama).then(function(lama){
+    return bangunPayloadWali(lama,{
+      kelasList:kelasList,
+      siswaList:siswa,
+      garamKelas:DB.waliApp.garamKelas,
+      oleh:me?me.email:"",
+      diterbitkanPada:nowISO()});
+  });
+}
+function laporanWaliHtml(laporan){
+  var baris=Object.keys(laporan.kelas).map(function(kelas){
+    var r=laporan.kelas[kelas];
+    return "Kelas <b>"+esc(kelas)+"</b>: "+r.anak+" anak bisa dibuka orang tuanya"
+      +(r.tanpaNisn?", "+r.tanpaNisn+" anak belum ada NISN/nama":"")
+      +(r.anak?"":" — <b>orang tua kelas ini belum bisa masuk sampai Data Siswa diisi (nama + NISN)</b>")
+      +".";
+  }).join("<br>");
+  return baris+"<br>Total paket: <b>"+laporan.totalAnak+" anak</b>.";
+}
+/* Pesan Berhasil hanya sesudah endpoint membuktikan paket wali baru
+   benar-benar terbaca (diterbitkanPada sama + jumlah anak sama).
+   Dicoba berkala sampai ~75 detik karena Drive/Apps Script bisa lambat. */
+function periksaEndpointWali(payload){
+  var batas=Date.now()+75000;
+  function coba(){
+    return fetch(PAKET_ENDPOINT,{method:"POST",
+      headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify({aksi:"cekWaliTerbit"}),cache:"no-store"})
+     .then(function(r){return r.json()})
+     .then(function(isi){
+       if(isi&&isi.ok&&isi.ada&&isi.diterbitkanPada===payload.diterbitkanPada
+          &&isi.jumlahAnak===(payload.anak||[]).length)return true;
+       if(Date.now()<batas)return new Promise(function(res){setTimeout(res,5000)}).then(coba);
+       return false;
+     }).catch(function(){
+       if(Date.now()<batas)return new Promise(function(res){setTimeout(res,5000)}).then(coba);
+       return false;
+     });
+  }
+  return coba();
+}
+/* Catat paket wali ke FILE BERSAMA SEKOLAH yang dibaca endpoint, sama
+   seperti paket siswa. Bila file sekolah masih kosong sedangkan data
+   guru berisi, seluruh data guru dimigrasikan dan sesi beralih. */
+function catatPaketWaliKeSekolah(payload){
+  DB.waliApp.paketTerbit=payload;
+  collectDB();
+  if(!CFG.SHARED_FILE_ID||driveFileId===CFG.SHARED_FILE_ID)return saveAll(true);
+  return downloadJson(CFG.SHARED_FILE_ID).then(function(mentah){
+    var bersama=Object.assign(emptyDB(),mentah||{});
+    if(dbKosongInti(bersama)){
+      return updateJsonFile(CFG.SHARED_FILE_ID,DB).then(function(res){
+        driveFileId=CFG.SHARED_FILE_ID;lastModified=res.modifiedTime||nowISO();
+        return saveAll(true);});
+    }
+    if(!bersama.waliApp||typeof bersama.waliApp!=="object")
+      bersama.waliApp={fileId:"",garamKelas:{},paketTerbit:null};
+    bersama.waliApp.fileId=DB.waliApp.fileId;
+    bersama.waliApp.paketTerbit=payload;
+    bersama.waliApp.garamKelas=Object.assign({},bersama.waliApp.garamKelas||{},DB.waliApp.garamKelas||{});
+    bersama.updatedAt=nowISO();bersama.updatedBy=me?me.email:"";
+    return updateJsonFile(CFG.SHARED_FILE_ID,bersama).then(function(){return saveAll(true)});
+  });
+}
+window.terbitkanPortalWali=function(){
+  if(waliPortalState.sibuk)return;
+  if(mode!=="drive"||!token){
+    setWaliPortalMsg("Penerbitan langsung ke Drive hanya bisa dari versi web Aplikasi Guru yang masuk dengan Google. Buka versi web di Chrome, masuk seperti biasa, lalu terbitkan dari menu Akses Wali Murid. Di mode lokal/APK ini Anda bisa mengunduh file paketnya sebagai cadangan.",true,"");
+    toast("Terbitkan dari versi web yang masuk dengan Google");
+    go("wali");return;
+  }
+  waliPortalState.sibuk="terbit";
+  setWaliPortalMsg("Menerbitkan Portal Wali Murid… menyiapkan data tiap anak.",false,"");
+  go("wali");
+  siapkanPayloadWali(false).then(function(hasil){
+    var simpan=ensureFolder().then(function(fid){
+          return createJsonFile(PAKET_WALI_NAME,hasil.payload,[fid])});
+    return simpan.then(function(c){
+      DB.waliApp.fileId=c.id||DB.waliApp.fileId;
+      collectDB();
+      var bagi=function(body){return api("drive/v3/files/"+DB.waliApp.fileId+"/permissions",{method:"POST",
+           headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})};
+      return bagi({type:"anyone",role:"reader"})
+       .then(function(){return bagi({type:"user",role:"reader",emailAddress:CFG.SCHOOL_EMAIL})})
+       .then(function(){
+         return api("drive/v3/files/"+DB.waliApp.fileId+"/permissions?fields=permissions(type,role,emailAddress)")
+          .then(function(r){
+            var ada=(r.permissions||[]).some(function(x){return x.type==="anyone"&&x.role==="reader"});
+            if(!ada)throw new Error("izin anyone-reader belum terpasang pada file paket wali");
+          });})
+       .then(function(){setWaliPortalMsg("Paket tersimpan, mencatat ke data bersama sekolah…",false,"");
+         return catatPaketWaliKeSekolah(hasil.payload)})
+       .then(function(){setWaliPortalMsg("Tercatat. Memeriksa Portal Wali Murid benar-benar menerima paket ini… (bisa sampai sekitar 1 menit)",false,"");
+         return periksaEndpointWali(hasil.payload)})
+       .then(function(terbukti){return{hasil:hasil,berbagiOk:true,terbukti:terbukti}},
+             function(e){return{hasil:hasil,berbagiOk:false,berbagiErr:e}});
+    });
+  }).then(function(r){
+    waliPortalState.sibuk="";
+    if(r.berbagiOk&&r.terbukti){
+      setWaliPortalMsg("Berhasil diterbitkan dan sudah terbukti terbaca di Portal Wali Murid ("+fmtTime(r.hasil.payload.diterbitkanPada)+", "+r.hasil.payload.anak.length+" anak). Orang tua membuka alamat tetap "+WALI_URL+" lalu masuk dengan nama anak, kelas, dan NISN. Ketuk Salin Teks WA Orang Tua untuk membagikannya ke WhatsApp orang tua.",
+        false,laporanWaliHtml(r.hasil.laporan));
+      toast("Terbit ke Portal Wali Murid");
+    }else if(r.berbagiOk){
+      setWaliPortalMsg("Paket sudah tersimpan dan tercatat, tetapi Portal Wali Murid BELUM terbukti menerimanya sesudah diperiksa sekitar 1 menit, jadi belum saya nyatakan berhasil. Tunggu sebentar lalu ketuk Terbitkan Portal Wali Murid sekali lagi; data anak tidak perlu dibuat ulang.",
+        true,laporanWaliHtml(r.hasil.laporan));
+      toast("Belum terbukti terbaca di Portal Wali Murid — coba terbitkan lagi");
+    }else{
+      setWaliPortalMsg("File paket sudah tersimpan di Drive, tetapi pengaturan berbaginya gagal ("+r.berbagiErr.message+"), jadi Portal Wali Murid mungkin belum bisa memuatnya. Ketuk Terbitkan lagi untuk mencoba ulang.",
+        true,laporanWaliHtml(r.hasil.laporan));
+      toast("Paket tersimpan, berbagi link gagal — coba terbitkan lagi");
+    }
+    go("wali");
+  }).catch(function(e){
+    waliPortalState.sibuk="";
+    setWaliPortalMsg("Gagal menerbitkan: "+e.message,true,"");
+    toast("Gagal menerbitkan Portal Wali Murid");
+    go("wali");
+  });
+};
+window.unduhPaketWali=function(){
+  if(waliPortalState.sibuk)return;
+  waliPortalState.sibuk="terbit";
+  setWaliPortalMsg("Menyiapkan file "+PAKET_WALI_NAME+"…",false,"");
+  siapkanPayloadWali(mode!=="drive"||!token).then(function(hasil){
+    waliPortalState.sibuk="";
+    collectDB();markDirty();
+    saveBlob(new Blob([JSON.stringify(hasil.payload,null,2)],{type:"application/json"}),
+      PAKET_WALI_NAME);
+    setWaliPortalMsg("File "+PAKET_WALI_NAME+" diunduh sebagai cadangan. Agar orang tua bisa membuka portalnya di alamat tetap, paket tetap harus diterbitkan ke Drive dari versi web (tombol Terbitkan Portal Wali Murid).",
+      false,laporanWaliHtml(hasil.laporan));
+    go("wali");
+  }).catch(function(e){
+    waliPortalState.sibuk="";
+    setWaliPortalMsg("Gagal menyiapkan file paket: "+e.message,true,"");
+    go("wali");
+  });
+};
+window.salinWaWaliPortal=function(){
+  salinTeksSiswa(teksWaWaliPortal(),"Teks WA Portal Wali Murid");
+};
+window.__portalWaliTest={bangunPayloadWali:bangunPayloadWali,
+  snapshotPortalAnak:snapshotPortalAnak,teksWaWaliPortal:teksWaWaliPortal,
+  kartuPortalWali:kartuPortalWali};
+
+
 /* ---------- aksi gabungkan hasil ---------- */
 function tambahHasilKePratinjau(daftar,sumber){
   siswaAppState.hasil=siswaAppState.hasil.concat(daftar);
@@ -2768,7 +3105,7 @@ window.gabungHasilSiswaDariPratinjau=function(){
       +laporan.namaBeda.map(function(t){
         return "\""+t.namaHasil+"\" vs \""+t.namaData+"\" kelas "+t.kelas}).join("; ")+".";
   if(laporan.catatan.length)pesan+=" "+laporan.catatan.join(" ");
-  pesan+=" Jangan lupa menerbitkan ulang snapshot wali di menu Akses Wali Murid agar wali melihat nilai baru.";
+  pesan+=" Jangan lupa ketuk Terbitkan Portal Wali Murid di menu Akses Wali Murid agar orang tua melihat nilai baru.";
   siswaAppState.hasilErr=laporan.takCocok.length>0;
   siswaAppState.hasilMsg=pesan;
   go("siswaApp");
@@ -3201,7 +3538,7 @@ function selesaiHapusSiswa(jumlah,label){
   var simpan=(typeof saveAll==="function")?saveAll(true):Promise.resolve();
   Promise.resolve(simpan).catch(function(){}).then(function(){
     go("siswa");
-    toast(jumlah+" siswa dihapus ("+label+"). Terbitkan ulang Aplikasi Siswa dan akses wali agar ikut terbaru.");
+    toast(jumlah+" siswa dihapus ("+label+"). Terbitkan ulang Aplikasi Siswa dan Portal Wali Murid agar ikut terbaru.");
   });
 }
 window.hapusSatuSiswa=function(nisn,kelas){
