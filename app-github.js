@@ -165,6 +165,8 @@ function saveAll(manual){
       saving=false;
       setStatus("Tersimpan di Google Drive • "+fmtTime(lastSavedAt));
       if(manual)toast("Data tersimpan ke Google Drive");
+      /* Portal Wali Murid diterbitkan ulang sendiri sesudah data tersimpan */
+      if(typeof jadwalTerbitWaliOtomatis==="function")jadwalTerbitWaliOtomatis("simpan");
       return backupPribadi();
     });
   }).catch(function(err){saving=false;setStatus("Gagal simpan ke Drive — cadangan lokal disimpan");
@@ -212,8 +214,11 @@ function enterApp(){
   if(typeof migrasiNilaiLama==="function"){migrasiNilaiLama();sinkronRataRata()}
   $("login").style.display="none";$("app").style.display="block";
   refreshMeFromDB();buildNav();go("dashboard");
-  if(mode==="drive"&&state.role!=="Wali Murid")
+  if(mode==="drive"&&state.role!=="Wali Murid"){
     setTimeout(function(){if(window.ambilHasilOtomatis)ambilHasilOtomatis(false)},800);
+    /* data selesai dimuat: Portal Wali Murid terbuka otomatis tanpa guru menekan tombol */
+    setTimeout(function(){if(typeof jadwalTerbitWaliOtomatis==="function")jadwalTerbitWaliOtomatis("muat")},1500);
+  }
   setStatus(mode==="drive"?("Terhubung ke Google Drive • data bersama "+DATA_NAME):"Mode lokal — data hanya di perangkat ini");
   if(mode!=="drive")toast("Mode lokal: data hanya tersimpan di perangkat ini");
 }
@@ -1333,7 +1338,7 @@ window.simpanNilaiPertemuan=function(){
   if(!jml){toast("Isi minimal satu nilai siswa");return}
   simpanPertemuan({id:"p-"+kelas+"-"+mapel+"-"+pert,kelas:kelas,mapel:mapel,pertemuan:pert,
     tanggal:$("npTanggal").value,materi:$("npMateri").value.trim(),jenis:$("npJenis").value,nilai:nilai});
-  state.nilaiMsg="Nilai "+mapel+" kelas "+kelas+" pertemuan "+pert+" tersimpan ("+jml+" siswa). Ketuk Terbitkan Portal Wali Murid di menu Akses Wali Murid agar orang tua melihatnya.";
+  state.nilaiMsg="Nilai "+mapel+" kelas "+kelas+" pertemuan "+pert+" tersimpan ("+jml+" siswa). Portal Wali Murid diterbitkan ulang otomatis, jadi orang tua akan melihatnya tanpa Anda menekan tombol apa pun.";
   state.nilaiErr=false;go("nilai");toast("Nilai pertemuan tersimpan");
 };
 window.koreksiPertemuan=function(kelas,mapel,pert){
@@ -2336,7 +2341,7 @@ window.ambilHasilOtomatis=function(manual){
          +" tugas diperbarui."
          +(laporan.takCocok.length?" "+laporan.takCocok.length
            +" hasil tidak cocok dengan Data Siswa/kelas Anda dan tetap di antrean.":"")
-         +" Nilai sudah terisi di Nilai & Analisis. Untuk wali, terbitkan ulang snapshot di menu Akses Wali Murid.";
+         +" Nilai sudah terisi di Nilai & Analisis. Portal Wali Murid diterbitkan ulang otomatis untuk orang tua.";
        antreanHasilState.err=false;
        toast("Hasil siswa otomatis masuk: "+laporan.nilaiMasuk+" nilai baru");
        if(state.view==="siswaApp"||state.view==="nilai")go(state.view);
@@ -2407,7 +2412,7 @@ function kartuGabungHasil(){
       +'<div class="tblwrap"><table><thead><tr><th>Siswa</th><th>Latihan &amp; nilai</th><th>Tugas terkumpul</th><th>Kecocokan</th></tr></thead><tbody>'
       +rows+'</tbody></table></div>'
       +'<button class="btn" onclick="gabungHasilSiswaDariPratinjau()"'+(cocok?"":" disabled")+'>Gabungkan Hasil yang Cocok</button>'
-      +'<p class="mut">Sesudah digabung, jangan lupa ketuk Terbitkan Portal Wali Murid di menu Akses Wali Murid agar orang tua melihat nilai baru anaknya.</p>'
+      +'<p class="mut">Sesudah digabung dan tersimpan, Portal Wali Murid diterbitkan ulang otomatis agar orang tua melihat nilai baru anaknya.</p>'
      :"")
    +'</div>';
 }
@@ -2712,7 +2717,13 @@ window.salinWaSiswa=function(kelas){
 var WALI_APP_ID="portal-wali-murid-sd-bina-bangsa-01";
 var PAKET_WALI_NAME="paket-wali.json";
 var WALI_URL="https://sdbinabangsa92-create.github.io/aplikasi-guru-sd-binabangsa-01/wali.html";
-var waliPortalState={msg:"",err:false,laporan:"",sibuk:""};
+var waliPortalState={msg:"",err:false,laporan:"",sibuk:"",
+  otomatis:{status:"",waktu:"",anak:0,pesan:""}};
+/* Penerbitan otomatis: guru tidak perlu menekan tombol. Berjalan di versi
+   web login Google saat data selesai dimuat dan sesudah data tersimpan,
+   dengan jeda agar simpan beruntun hanya menerbitkan sekali. */
+var waliAuto={timer:null,sedang:false,perluLagi:false,abaikanSimpan:false,
+  sidikTerbit:"",jedaMs:6000};
 
 function pastikanWaliAppDB(){
   if(!DB)return DB;
@@ -2825,12 +2836,15 @@ function kartuPortalWali(){
    +'Alamat ini terpisah dari Aplikasi Guru, jadi orang tua tidak login sebagai guru dan tidak memilih peran guru. '
    +'Orang tua masuk cukup dengan <b>nama anak + kelas + NISN</b> — tanpa email, tanpa kode dari guru — '
    +'dan hanya melihat data anaknya sendiri. Salah nama/kelas/NISN tidak bisa masuk.</p>'
-   +'<p class="mut">Ketuk <b>Terbitkan Portal Wali Murid</b> setiap ada nilai, absensi, tugas, atau catatan baru, '
-   +'supaya data yang dilihat orang tua selalu terbaru. Kelas guru lain yang sudah terbit tidak terhapus.</p>'
+   +'<p class="mut"><b>Terbit otomatis:</b> di versi web yang masuk dengan Google, portal diterbitkan ulang sendiri '
+   +'saat aplikasi selesai memuat data dan setiap data tersimpan berubah (nilai, absensi, tugas, catatan, data siswa). '
+   +'Guru tidak perlu menekan tombol apa pun; asal nama, kelas, dan NISN anak benar, orang tua langsung bisa masuk. '
+   +'Kelas guru lain yang sudah terbit tidak terhapus. Tombol di bawah hanya cadangan manual.</p>'
+   +'<p class="mut" id="waliAutoStatus">'+esc(teksStatusWaliOtomatis())+'</p>'
    +(terbit&&terbit.diterbitkanPada
      ?'<p class="mut">Terakhir diterbitkan: <b>'+esc(fmtTime(terbit.diterbitkanPada))+'</b> • '
        +(Array.isArray(terbit.anak)?terbit.anak.length:0)+' anak dalam paket.</p>'
-     :'<p class="mut">Portal belum pernah diterbitkan dari data ini. Orang tua belum bisa masuk sampai guru menerbitkannya.</p>')
+     :'<p class="mut">Portal belum pernah diterbitkan dari data ini. Di versi web login Google portal akan diterbitkan otomatis sesaat lagi.</p>')
    +'<div class="result err" style="display:block"><b>Penting, baca dulu:</b> NISN bukan kata sandi rahasia. '
    +'Orang yang tahu nama, kelas, dan NISN seorang anak secara teori bisa melihat data anak itu di portal. '
    +'Karena itu alamat portal cukup dibagikan ke orang tua siswa sekolah ini, dan NISN anak jangan disebar ke umum.</div>'
@@ -2838,10 +2852,10 @@ function kartuPortalWali(){
    +(rows||'<tr><td colspan="2">Tidak ada kelas dalam akses Anda.</td></tr>')
    +'</tbody></table></div>'
    +(mode!=="drive"
-     ?'<p class="mut"><b>Mode lokal/APK:</b> penerbitan langsung ke Drive hanya bisa dari versi web yang masuk dengan Google. Di sini Anda bisa mengunduh file paketnya sebagai cadangan.</p>':"")
+     ?'<p class="mut"><b>Mode lokal/APK:</b> tidak menerbitkan otomatis karena tidak masuk Google, dan data yang hanya ada di perangkat ini tidak terbaca portal. Buka versi web di Chrome dan masuk dengan Google agar portal terbit otomatis. Di sini Anda bisa mengunduh file paketnya sebagai cadangan.</p>':"")
    +'<button class="btn" style="font-size:1.1rem;padding:14px 22px" onclick="terbitkanPortalWali()"'
    +(waliPortalState.sibuk==="terbit"?" disabled":"")+'>'
-   +(waliPortalState.sibuk==="terbit"?"Menerbitkan…":"🚀 Terbitkan Portal Wali Murid")+'</button>'
+   +(waliPortalState.sibuk==="terbit"?"Menerbitkan…":"🚀 Terbitkan Portal Wali Murid (manual)")+'</button>'
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
    +'<button class="btn ghost" style="font-size:1rem;padding:12px 18px" onclick="salinWaWaliPortal()">💬 Salin Teks WA Orang Tua</button>'
    +'<button class="btn ghost" onclick="unduhPaketWali()">Unduh '+PAKET_WALI_NAME+' (cadangan)</button></div>'
@@ -2947,19 +2961,52 @@ function catatPaketWaliKeSekolah(payload){
     return updateJsonFile(CFG.SHARED_FILE_ID,bersama).then(function(){return saveAll(true)});
   });
 }
-window.terbitkanPortalWali=function(){
-  if(waliPortalState.sibuk)return;
-  if(mode!=="drive"||!token){
-    setWaliPortalMsg("Penerbitan langsung ke Drive hanya bisa dari versi web Aplikasi Guru yang masuk dengan Google. Buka versi web di Chrome, masuk seperti biasa, lalu terbitkan dari menu Akses Wali Murid. Di mode lokal/APK ini Anda bisa mengunduh file paketnya sebagai cadangan.",true,"");
-    toast("Terbitkan dari versi web yang masuk dengan Google");
-    go("wali");return;
-  }
-  waliPortalState.sibuk="terbit";
-  setWaliPortalMsg("Menerbitkan Portal Wali Murid… menyiapkan data tiap anak.",false,"");
-  go("wali");
-  siapkanPayloadWali(false).then(function(hasil){
-    var simpan=ensureFolder().then(function(fid){
-          return createJsonFile(PAKET_WALI_NAME,hasil.payload,[fid])});
+/* Sidik data yang tampil ke orang tua: untuk tahu data berubah atau tidak
+   sesudah penerbitan, tanpa membandingkan paket (waktu terbit selalu beda). */
+function sidikDataWali(){
+  try{collectDB()}catch(e){}
+  return JSON.stringify({siswa:DB.siswa,nilai:DB.nilaiPertemuan,
+    absen:DB.absenRiwayat,catatan:DB.catatan,tugas:DB.tugas,
+    agenda:DB.agenda,pengumuman:DB.pengumuman,kkm:DB.kkm,
+    mapel:DB.mapelTambahan,pengumpulan:DB.tugasPengumpulan});
+}
+function teksStatusWaliOtomatis(){
+  var o=waliPortalState.otomatis;
+  if(mode!=="drive"||!token)
+    return "Penerbitan otomatis: tidak berjalan di mode lokal/APK (tidak masuk Google).";
+  if(o.status==="berhasil")
+    return "Penerbitan otomatis: terakhir diterbitkan otomatis "+fmtTime(o.waktu)
+      +" • "+o.anak+" anak dalam paket.";
+  if(o.status==="gagal")
+    return "Penerbitan otomatis: percobaan terakhir gagal ("+o.pesan
+      +"). Akan dicoba lagi otomatis saat data tersimpan berikutnya.";
+  if(o.status==="berjalan")return "Penerbitan otomatis: sedang menerbitkan di latar belakang…";
+  if(o.status==="menunggu")return "Penerbitan otomatis: menunggu jeda, akan diterbitkan sendiri sesaat lagi.";
+  return "Penerbitan otomatis: aktif di versi web login Google (saat data dimuat dan setiap data tersimpan).";
+}
+function setStatusWaliOtomatis(status,waktu,anak,pesan){
+  waliPortalState.otomatis={status:status||"",waktu:waktu||"",
+    anak:anak||0,pesan:pesan||""};
+  var el=$("waliAutoStatus");
+  if(el)el.textContent=teksStatusWaliOtomatis();
+}
+/* Inti penerbitan dipakai manual dan otomatis. otomatis=true: tanpa popup,
+   tanpa pindah menu; hasil hanya dicatat di status kecil menu Akses Wali. */
+function terbitkanPortalWaliInti(otomatis){
+  var sidikAwal=sidikDataWali();
+  return siapkanPayloadWali(false).then(function(hasil){
+    var simpan;
+    if(DB.waliApp.fileId){
+      /* perbarui file paket yang sama agar Drive tidak penuh file baru;
+         bila bukan milik guru ini/gagal, buat file baru seperti semula */
+      simpan=updateJsonFile(DB.waliApp.fileId,hasil.payload)
+        .then(function(c){return{id:DB.waliApp.fileId}})
+        .catch(function(){return ensureFolder().then(function(fid){
+          return createJsonFile(PAKET_WALI_NAME,hasil.payload,[fid])})});
+    }else{
+      simpan=ensureFolder().then(function(fid){
+        return createJsonFile(PAKET_WALI_NAME,hasil.payload,[fid])});
+    }
     return simpan.then(function(c){
       DB.waliApp.fileId=c.id||DB.waliApp.fileId;
       collectDB();
@@ -2973,21 +3020,78 @@ window.terbitkanPortalWali=function(){
             var ada=(r.permissions||[]).some(function(x){return x.type==="anyone"&&x.role==="reader"});
             if(!ada)throw new Error("izin anyone-reader belum terpasang pada file paket wali");
           });})
-       .then(function(){setWaliPortalMsg("Paket tersimpan, mencatat ke data bersama sekolah…",false,"");
-         return catatPaketWaliKeSekolah(hasil.payload)})
-       .then(function(){setWaliPortalMsg("Tercatat. Memeriksa Portal Wali Murid benar-benar menerima paket ini… (bisa sampai sekitar 1 menit)",false,"");
+       .then(function(){
+         if(!otomatis)setWaliPortalMsg("Paket tersimpan, mencatat ke data bersama sekolah…",false,"");
+         waliAuto.abaikanSimpan=true;
+         return catatPaketWaliKeSekolah(hasil.payload)
+           .then(function(){waliAuto.abaikanSimpan=false},
+                 function(e){waliAuto.abaikanSimpan=false;throw e})})
+       .then(function(){
+         if(!otomatis)setWaliPortalMsg("Tercatat. Memeriksa Portal Wali Murid benar-benar menerima paket ini… (bisa sampai sekitar 1 menit)",false,"");
          return periksaEndpointWali(hasil.payload)})
-       .then(function(terbukti){return{hasil:hasil,berbagiOk:true,terbukti:terbukti}},
-             function(e){return{hasil:hasil,berbagiOk:false,berbagiErr:e}});
+       .then(function(terbukti){return{hasil:hasil,berbagiOk:true,terbukti:terbukti,sidik:sidikAwal}},
+             function(e){return{hasil:hasil,berbagiOk:false,berbagiErr:e,sidik:sidikAwal}});
     });
-  }).then(function(r){
+  });
+}
+function jadwalTerbitWaliOtomatis(alasan){
+  if(mode!=="drive"||!token||!DB||!me||state.role==="Wali Murid")return;
+  if(waliAuto.abaikanSimpan)return; /* simpan dari penerbitan itu sendiri */
+  if(waliAuto.sedang||waliPortalState.sibuk){waliAuto.perluLagi=true;return}
+  clearTimeout(waliAuto.timer);
+  setStatusWaliOtomatis("menunggu");
+  /* muat pertama lebih cepat; simpan diberi jeda agar beruntun jadi sekali */
+  var jeda=alasan==="muat"?1200:waliAuto.jedaMs;
+  waliAuto.timer=setTimeout(function(){terbitkanWaliOtomatis()},jeda);
+}
+function terbitkanWaliOtomatis(){
+  if(mode!=="drive"||!token||!DB||!me||state.role==="Wali Murid")return Promise.resolve(false);
+  if(waliAuto.sedang||waliPortalState.sibuk){waliAuto.perluLagi=true;return Promise.resolve(false)}
+  if(!kelasDiampuSiswa().length)return Promise.resolve(false);
+  waliAuto.sedang=true;waliAuto.perluLagi=false;
+  setStatusWaliOtomatis("berjalan");
+  return terbitkanPortalWaliInti(true).then(function(r){
+    waliAuto.sedang=false;
+    if(r.berbagiOk&&r.terbukti){
+      waliAuto.sidikTerbit=r.sidik;
+      setStatusWaliOtomatis("berhasil",r.hasil.payload.diterbitkanPada,
+        r.hasil.payload.anak.length,"");
+    }else if(r.berbagiOk){
+      setStatusWaliOtomatis("gagal","","","paket tersimpan tetapi belum terbukti terbaca portal");
+    }else{
+      setStatusWaliOtomatis("gagal","","",r.berbagiErr?r.berbagiErr.message:"berbagi file gagal");
+    }
+    /* data berubah lagi selama menerbitkan: terbitkan ulang sesudah jeda */
+    if(waliAuto.perluLagi||sidikDataWali()!==r.sidik)jadwalTerbitWaliOtomatis("simpan");
+    return r.berbagiOk&&r.terbukti;
+  }).catch(function(e){
+    waliAuto.sedang=false;
+    setStatusWaliOtomatis("gagal","","",e.message);
+    return false;
+  });
+}
+window.terbitkanPortalWali=function(){
+  if(waliPortalState.sibuk||waliAuto.sedang)return;
+  if(mode!=="drive"||!token){
+    setWaliPortalMsg("Penerbitan langsung ke Drive hanya bisa dari versi web Aplikasi Guru yang masuk dengan Google. Di versi web portal diterbitkan otomatis; tombol manual ini hanya cadangan. Di mode lokal/APK ini Anda bisa mengunduh file paketnya sebagai cadangan.",true,"");
+    toast("Terbitkan dari versi web yang masuk dengan Google");
+    go("wali");return;
+  }
+  clearTimeout(waliAuto.timer);
+  waliPortalState.sibuk="terbit";
+  setWaliPortalMsg("Menerbitkan Portal Wali Murid… menyiapkan data tiap anak.",false,"");
+  go("wali");
+  terbitkanPortalWaliInti(false).then(function(r){
     waliPortalState.sibuk="";
     if(r.berbagiOk&&r.terbukti){
-      setWaliPortalMsg("Berhasil diterbitkan dan sudah terbukti terbaca di Portal Wali Murid ("+fmtTime(r.hasil.payload.diterbitkanPada)+", "+r.hasil.payload.anak.length+" anak). Orang tua membuka alamat tetap "+WALI_URL+" lalu masuk dengan nama anak, kelas, dan NISN. Ketuk Salin Teks WA Orang Tua untuk membagikannya ke WhatsApp orang tua.",
+      waliAuto.sidikTerbit=r.sidik;
+      setStatusWaliOtomatis("berhasil",r.hasil.payload.diterbitkanPada,
+        r.hasil.payload.anak.length,"");
+      setWaliPortalMsg("Berhasil diterbitkan dan sudah terbukti terbaca di Portal Wali Murid ("+fmtTime(r.hasil.payload.diterbitkanPada)+", "+r.hasil.payload.anak.length+" anak). Orang tua membuka alamat tetap "+WALI_URL+" lalu masuk dengan nama anak, kelas, dan NISN. Ketuk Salin Teks WA Orang Tua untuk membagikannya ke WhatsApp orang tua. Sesudah ini portal diterbitkan ulang otomatis setiap data tersimpan.",
         false,laporanWaliHtml(r.hasil.laporan));
       toast("Terbit ke Portal Wali Murid");
     }else if(r.berbagiOk){
-      setWaliPortalMsg("Paket sudah tersimpan dan tercatat, tetapi Portal Wali Murid BELUM terbukti menerimanya sesudah diperiksa sekitar 1 menit, jadi belum saya nyatakan berhasil. Tunggu sebentar lalu ketuk Terbitkan Portal Wali Murid sekali lagi; data anak tidak perlu dibuat ulang.",
+      setWaliPortalMsg("Paket sudah tersimpan dan tercatat, tetapi Portal Wali Murid BELUM terbukti menerimanya sesudah diperiksa sekitar 1 menit, jadi belum saya nyatakan berhasil. Tunggu sebentar lalu ketuk Terbitkan Portal Wali Murid (manual) sekali lagi; data anak tidak perlu dibuat ulang.",
         true,laporanWaliHtml(r.hasil.laporan));
       toast("Belum terbukti terbaca di Portal Wali Murid — coba terbitkan lagi");
     }else{
@@ -2996,6 +3100,7 @@ window.terbitkanPortalWali=function(){
       toast("Paket tersimpan, berbagi link gagal — coba terbitkan lagi");
     }
     go("wali");
+    if(waliAuto.perluLagi||sidikDataWali()!==r.sidik)jadwalTerbitWaliOtomatis("simpan");
   }).catch(function(e){
     waliPortalState.sibuk="";
     setWaliPortalMsg("Gagal menerbitkan: "+e.message,true,"");
@@ -3024,7 +3129,7 @@ window.unduhPaketWali=function(){
 window.salinWaWaliPortal=function(){
   salinTeksSiswa(teksWaWaliPortal(),"Teks WA Portal Wali Murid");
 };
-window.__portalWaliTest={bangunPayloadWali:bangunPayloadWali,
+window.__portalWaliTest={bangunPayloadWali:bangunPayloadWali,jadwalTerbitWaliOtomatis:jadwalTerbitWaliOtomatis,terbitkanWaliOtomatis:terbitkanWaliOtomatis,teksStatusWaliOtomatis:teksStatusWaliOtomatis,waliAuto:waliAuto,
   snapshotPortalAnak:snapshotPortalAnak,teksWaWaliPortal:teksWaWaliPortal,
   kartuPortalWali:kartuPortalWali};
 
@@ -3105,7 +3210,7 @@ window.gabungHasilSiswaDariPratinjau=function(){
       +laporan.namaBeda.map(function(t){
         return "\""+t.namaHasil+"\" vs \""+t.namaData+"\" kelas "+t.kelas}).join("; ")+".";
   if(laporan.catatan.length)pesan+=" "+laporan.catatan.join(" ");
-  pesan+=" Jangan lupa ketuk Terbitkan Portal Wali Murid di menu Akses Wali Murid agar orang tua melihat nilai baru.";
+  pesan+=" Portal Wali Murid diterbitkan ulang otomatis agar orang tua melihat nilai baru.";
   siswaAppState.hasilErr=laporan.takCocok.length>0;
   siswaAppState.hasilMsg=pesan;
   go("siswaApp");

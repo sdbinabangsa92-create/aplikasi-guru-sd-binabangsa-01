@@ -3,7 +3,7 @@
    Berkas inti aplikasi (index.html, app-github.js, config.js, siswa.html, wali.html)
    selalu diambil versi terbaru dari jaringan lebih dulu (network-first),
    cache hanya cadangan saat offline, agar perbaikan fitur langsung tampil. */
-var CACHE = "guru-bina-bangsa-01-v41";
+var CACHE = "guru-bina-bangsa-01-v42";
 var ASSETS = [
   "./", "./index.html", "./config.js", "./app-github.js", "./offline.html",
   "./manifest.webmanifest", "./sekolah.html", "./siswa.html", "./wali.html", "./logo-siswa.svg"];
